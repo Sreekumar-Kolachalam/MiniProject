@@ -2,8 +2,10 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
+import { AskAi } from "@/components/ai/ask-ai";
 import { FeedbackButton } from "@/components/feedback/feedback-button";
 import { buttonVariants } from "@/components/ui/button";
+import { loadAiPrefs } from "@/lib/ai-features-server";
 import { loadAnnouncements } from "@/lib/announcements-server";
 import { todayIST, type PlanTask } from "@/lib/plan";
 import { createClient } from "@/lib/supabase/server";
@@ -85,11 +87,15 @@ async function PlanContent() {
       done: r.done, topic: topic?.name ?? null, subject: codeOf.get(r.plan_id) ?? "",
     };
   });
+  const ai = await loadAiPrefs();
   const notes = [...latest.values()].flatMap((p) => (p.basis as { notes?: string[] } | null)?.notes ?? []);
 
   return (
     <>
     <Deadlines items={announcements} />
+    {ai.ai_features && (
+      <AskAi label="Explain my week in plain words" feature={{ kind: "plan-explanation", body: { plan_id: planIds[0] } }} />
+    )}
     <PlanView
       tasks={tasks}
       today={todayIST()}

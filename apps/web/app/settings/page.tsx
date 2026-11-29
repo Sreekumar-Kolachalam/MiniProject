@@ -2,8 +2,10 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
+import { loadAiPrefs } from "@/lib/ai-features-server";
 import { createClient } from "@/lib/supabase/server";
 
+import { AiSettings } from "./ai-settings";
 import { DeleteAccount } from "./delete-account";
 import { NotificationSettings, type Prefs } from "./notification-settings";
 
@@ -16,6 +18,9 @@ export default function SettingsPage() {
       <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
       <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
         <Reminders />
+      </Suspense>
+      <Suspense fallback={null}>
+        <AiChoices />
       </Suspense>
       <p className="text-sm">
         Read how we use your data in the <Link href="/privacy" className="underline">privacy notice</Link>.
@@ -39,4 +44,9 @@ async function Reminders() {
     telegram_linked: Boolean(data?.telegram_chat_id),
   };
   return <NotificationSettings initial={prefs} />;
+}
+
+async function AiChoices() {
+  await connection();
+  return <AiSettings initial={await loadAiPrefs()} />;
 }

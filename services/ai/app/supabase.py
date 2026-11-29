@@ -23,6 +23,14 @@ class Supabase:
         self._client = client
         self._url = settings.supabase_url
 
+    @property
+    def settings(self) -> Settings:
+        return self._settings
+
+    @property
+    def http(self) -> httpx.AsyncClient:
+        return self._client
+
     # -- headers -------------------------------------------------------------
     def _user_headers(self, access_token: str) -> dict[str, str]:
         return {

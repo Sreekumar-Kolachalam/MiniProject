@@ -35,7 +35,8 @@ select sec.check_eq(
   (select string_agg(table_name, ', ') from information_schema.role_table_grants
    where grantee = 'anon' and table_schema = 'public' and privilege_type = 'SELECT'
      and table_name in ('exams', 'topic_confidence', 'study_plans', 'plan_tasks', 'notifications',
-                        'notification_prefs', 'votes', 'flags', 'feedback', 'paper_uploads', 'profiles')),
+                        'notification_prefs', 'votes', 'flags', 'feedback', 'paper_uploads', 'profiles',
+                        'ai_prefs', 'app_flags', 'llm_cache', 'rate_events')),
   null, 'logged-out visitors have no access to private tables');
 
 -- ---------------------------------------------------------------------------
@@ -69,6 +70,7 @@ begin
     insert into public.flags (user_id, target_type, target_id, reason) values (u, 'paper', '5ec00000-0000-0000-0000-0000000000a1', 'x');
     insert into public.feedback (user_id, message) values (u, 'hello');
     insert into public.paper_uploads (paper_id, user_id) values ('5ec00000-0000-0000-0000-0000000000a1', u) on conflict do nothing;
+    insert into public.ai_prefs (user_id, ai_features) values (u, true);
   end loop;
 end;
 $$;
@@ -84,7 +86,7 @@ declare
   seen bigint; changed bigint; removed bigint;
 begin
   foreach t in array array['exams', 'topic_confidence', 'study_plans', 'notifications',
-                           'notification_prefs', 'votes', 'flags', 'feedback', 'paper_uploads'] loop
+                           'notification_prefs', 'votes', 'flags', 'feedback', 'paper_uploads', 'ai_prefs'] loop
     execute format('select count(*) from public.%I where user_id = $1', t) into seen using b;
     begin
       execute format('with c as (update public.%I set updated_at = now() where user_id = $1 returning 1) select count(*) from c', t)
@@ -107,7 +109,7 @@ end;
 $$;
 select sec.check_eq((select string_agg(tbl, ', ' order by tbl) from result where seen + updated + deleted > 0), null,
   'A cannot read, change or delete B''s rows in any private table');
-select sec.check_eq((select count(*) from result), 10::bigint, 'all 10 private tables were checked');
+select sec.check_eq((select count(*) from result), 11::bigint, 'all 11 private tables were checked');
 
 -- Inserting rows in B's name fails everywhere.
 create temp table insert_result (tbl text, blocked boolean);
@@ -124,6 +126,7 @@ declare
     'insert into public.flags (user_id, target_type, target_id, reason) values (%L, ''note'', gen_random_uuid(), ''x'')',
     'insert into public.feedback (user_id, message) values (%L, ''as B'')',
     'insert into public.notification_prefs (user_id) values (%L)',
+    'insert into public.ai_prefs (user_id) values (%L)',
     'insert into public.confirmations (user_id, announcement_id) values (%L, ''5ec00000-0000-0000-0000-0000000000a2'')'
   ];
 begin
@@ -173,6 +176,32 @@ select sec.check_eq(public.hit_rate_limit('aaaaaaaa-0000-0000-0000-00000000000a'
 select sec.check_eq(public.hit_rate_limit('aaaaaaaa-0000-0000-0000-00000000000a', 'search', 2, interval '1 hour'), true, 'second use is allowed');
 select sec.check_eq(public.hit_rate_limit('aaaaaaaa-0000-0000-0000-00000000000a', 'search', 2, interval '1 hour'), false, 'third use within the hour is refused');
 select sec.check_eq(public.hit_rate_limit('bbbbbbbb-0000-0000-0000-00000000000b', 'search', 2, interval '1 hour'), true, 'limits are per student');
+
+
+-- ---------------------------------------------------------------------------
+-- 4. AI layer (Step 4.2): kill switch only admins change; cache invisible to students.
+-- ---------------------------------------------------------------------------
+select sec.login('bbbbbbbb-0000-0000-0000-00000000000b');
+select sec.check_eq((select enabled from public.app_flags where key = 'ai'), true, 'students can read the AI switch');
+create temp table flag_change as select 0::bigint as n;
+grant all on flag_change to authenticated;
+with c as (update public.app_flags set enabled = false where key = 'ai' returning 1)
+update flag_change set n = (select count(*) from c);
+select sec.check_eq((select n from flag_change), 0::bigint, 'a student cannot flip the AI kill switch');
+do $$
+begin
+  perform count(*) from public.llm_cache;
+  raise exception 'FAIL: student read llm_cache';
+exception when insufficient_privilege then
+  raise notice 'ok: students cannot read the AI answer cache';
+end;
+$$;
+reset role;
+update public.profiles set role = 'admin' where id = 'aaaaaaaa-0000-0000-0000-00000000000a';
+select sec.login('aaaaaaaa-0000-0000-0000-00000000000a');
+update public.app_flags set enabled = false where key = 'ai';
+reset role;
+select sec.check_eq((select enabled from public.app_flags where key = 'ai'), false, 'an admin can flip the AI kill switch');
 
 \echo 'All security checks passed.'
 rollback;

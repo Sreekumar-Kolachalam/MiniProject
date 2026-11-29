@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import { createClient } from "@/lib/supabase/server";
 
+import { AiKillSwitch } from "./ai-kill-switch";
 import { ModerationRow, type ModerationItem } from "./moderation-row";
 
 export const metadata = { title: "Moderation · StudyPilot" };
@@ -29,6 +30,15 @@ async function Queue() {
   if (error?.code === "42501") return <p role="alert" className="text-sm">This page is for admins only.</p>;
   if (error) return <p role="alert" className="text-sm text-destructive">Could not load reports.</p>;
   const items = (data ?? []) as ModerationItem[];
-  if (!items.length) return <p className="text-sm text-muted-foreground">No open reports.</p>;
-  return <ul className="flex flex-col gap-2">{items.map((i) => <ModerationRow key={i.flag_id} item={i} />)}</ul>;
+  const { data: flag } = await supabase.from("app_flags").select("enabled").eq("key", "ai").maybeSingle();
+  return (
+    <>
+      <AiKillSwitch initial={flag?.enabled ?? true} />
+      {items.length ? (
+        <ul className="flex flex-col gap-2">{items.map((i) => <ModerationRow key={i.flag_id} item={i} />)}</ul>
+      ) : (
+        <p className="text-sm text-muted-foreground">No open reports.</p>
+      )}
+    </>
+  );
 }

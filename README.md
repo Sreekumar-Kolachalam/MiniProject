@@ -91,6 +91,12 @@ Two services, one Supabase project. Do these in order.
   Students link their chat in Settings → Telegram (one-time code).
 - The worker sends due notifications every 5 minutes (daily plan 07:00 IST, deadline alerts, newly confirmed announcements). Without keys it records them as "skipped".
 
+### 5. Optional AI layer (decision 0014)
+- Off by default; the app works fully without it. Set `LLM_PROVIDER` on the AI service and worker:
+  - `ollama` (local dev): install Ollama, `ollama pull llama3.2`, optionally `LLM_MODEL` / `OLLAMA_URL`.
+  - `anthropic`: set `ANTHROPIC_API_KEY` (server only, set a monthly spend limit in the provider dashboard); needs the `anthropic` Python package, which is not installed yet (ask first, per CLAUDE.md).
+- Admins can switch AI off for everyone on `/admin/moderation`. Students opt in under Settings → AI features.
+
 ## CI
 `.github/workflows/ci.yml` runs lint and tests for the web app and the AI service on every push.
 

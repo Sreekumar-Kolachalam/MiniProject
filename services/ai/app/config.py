@@ -23,6 +23,10 @@ class Settings(BaseModel):
     resend_from: str = ""
     telegram_bot_token: str = ""
     telegram_webhook_secret: str = ""
+    llm_provider: str = "off"  # off | ollama | anthropic (decision 0014)
+    llm_model: str = ""
+    ollama_url: str = "http://127.0.0.1:11434"
+    anthropic_api_key: str = ""
 
 
 def parse_env_file(text: str) -> dict[str, str]:
@@ -56,6 +60,10 @@ def load_settings(environ: dict[str, str], env_file_text: str = "") -> Settings:
         resend_from=merged.get("RESEND_FROM", ""),
         telegram_bot_token=merged.get("TELEGRAM_BOT_TOKEN", ""),
         telegram_webhook_secret=merged.get("TELEGRAM_WEBHOOK_SECRET", ""),
+        llm_provider=merged.get("LLM_PROVIDER", "off").strip().lower() or "off",
+        llm_model=merged.get("LLM_MODEL", ""),
+        ollama_url=merged.get("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/"),
+        anthropic_api_key=merged.get("ANTHROPIC_API_KEY", ""),
     )
 
 

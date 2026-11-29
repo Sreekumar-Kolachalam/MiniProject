@@ -33,6 +33,7 @@ class FakeSupabase:
     topics: dict[str, str] = field(default_factory=dict)  # topic_id -> subject_id
     notes: dict[str, dict[str, Any]] = field(default_factory=dict)
     replaced: list[str] = field(default_factory=list)
+    table_rows: dict[str, list[dict[str, Any]]] = field(default_factory=dict)  # canned selects
     rate_counts: dict[tuple[str, str], int] = field(default_factory=dict)
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
@@ -67,6 +68,8 @@ class FakeSupabase:
                 return httpx.Response(400, json={"error": "not_found"})
             return httpx.Response(200, content=self.objects[key])
 
+        if path == "/rest/v1/rpc/search_content" and token == GOOD_TOKEN:
+            return httpx.Response(200, json=self.table_rows.get("search_content", []))
         if path.startswith("/rest/v1/rpc/"):
             if not is_service:
                 return httpx.Response(403)
@@ -97,6 +100,8 @@ class FakeSupabase:
         return httpx.Response(404)
 
     def _select(self, table: str, request: httpx.Request, is_service: bool) -> list[dict[str, Any]]:
+        if table in self.table_rows:
+            return self.table_rows[table]
         wanted = request.url.params.get("id", "").removeprefix("eq.")
         if table == "subjects":
             if wanted != SUBJECT_ID:

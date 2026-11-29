@@ -3,7 +3,10 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
+import { AskAi } from "@/components/ai/ask-ai";
 import { AnswerGuide } from "@/components/guide/answer-guide";
+import { loadAiPrefs } from "@/lib/ai-features-server";
+import { guideFor } from "@/lib/answer-guide";
 import { createClient } from "@/lib/supabase/server";
 
 import { ExampleAnswers, type ExampleAnswer } from "./example-answers";
@@ -27,6 +30,7 @@ type Row = {
   marks: number | null;
   q_no: string;
   part: string | null;
+  topic_id: string | null;
   paper: { year: number; exam_type: string; subject: { id: string; code: string } | { id: string; code: string }[] } | null;
   topic: { name: string } | { name: string }[] | null;
 };
@@ -42,7 +46,7 @@ async function Question({ params }: { params: Promise<{ questionId: string }> })
   const supabase = await createClient();
   const { data } = await supabase
     .from("questions")
-    .select("id, text, marks, q_no, part, paper:papers(year, exam_type, subject:subjects(id, code)), topic:syllabus_topics(name)")
+    .select("id, text, marks, q_no, part, topic_id, paper:papers(year, exam_type, subject:subjects(id, code)), topic:syllabus_topics(name)")
     .eq("id", questionId)
     .maybeSingle();
   if (!data) notFound();
@@ -67,6 +71,8 @@ async function Question({ params }: { params: Promise<{ questionId: string }> })
     is_mine: a.author_id === userId,
   }));
   const canAdd = ["rep", "faculty", "admin"].includes(me?.role ?? "") && !me?.banned_at;
+  const ai = await loadAiPrefs();
+  const guide = guideFor(q.text, q.marks);
 
   return (
     <>
@@ -78,6 +84,17 @@ async function Question({ params }: { params: Promise<{ questionId: string }> })
         <h1 className="text-xl font-semibold">{q.text}</h1>
       </div>
       <AnswerGuide question={q.text} marks={q.marks} />
+      {ai.ai_features && (
+        <>
+          <AskAi
+            label="Write an example answer"
+            feature={{ kind: "example-answer", body: { question_id: q.id, guide: guide.steps.join("; ") } }}
+          />
+          {q.topic_id && topic && (
+            <AskAi label={`Explain “${topic.name}” simply`} feature={{ kind: "topic", body: { topic_id: q.topic_id } }} />
+          )}
+        </>
+      )}
       <ExampleAnswers questionId={q.id} initial={list} canAdd={canAdd} />
     </>
   );

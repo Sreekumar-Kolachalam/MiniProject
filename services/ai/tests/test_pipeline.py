@@ -256,3 +256,40 @@ def test_shared_paper_loses_its_metadata_and_personal_details():
     assert not stored.metadata["author"]
     assert fake.replaced  # the shared copy was overwritten
     assert not any("Ravi" in r["text"] for r in fake.inserted["questions"])
+
+
+def broken_paper_with_llm(monkeypatch: pytest.MonkeyPatch, reply: str, opted_out: bool = False):
+    from tests.test_llm import FakeProvider  # noqa: PLC0415
+
+    provider = FakeProvider(reply=reply)
+    monkeypatch.setattr("app.ingest.pipeline.get_llm", lambda supabase: provider)
+    module = "Module - 1\nQ.1\na. Explain the waterfall model in detail with diagram.\n10\n"
+    module += "b. Explain prototyping and its uses in software projects.\n08\n"
+    fake = fake_with(pdf([module]))  # parts add up to 18: fails validation
+    fake.papers[PAPER_ID]["uploader_id"] = "u-1"
+    if opted_out:
+        fake.table_rows["ai_prefs"] = [{"never_send_content": True}]
+    run(fake)
+    return fake, provider
+
+
+def test_llm_fallback_rescues_a_paper_the_regex_could_not_split(monkeypatch: pytest.MonkeyPatch):
+    from tests.test_llm import paper_json  # noqa: PLC0415
+
+    fake, provider = broken_paper_with_llm(monkeypatch, paper_json())
+    assert len(provider.prompts) == 1
+    assert final_status(fake) == ("done", None)
+    assert len(fake.inserted["questions"]) == 10
+
+
+def test_invalid_llm_answer_keeps_the_paper_in_review(monkeypatch: pytest.MonkeyPatch):
+    fake, _ = broken_paper_with_llm(monkeypatch, "I think there are 3 questions.")
+    assert final_status(fake)[0] == "review"
+
+
+def test_uploader_who_opted_out_is_never_sent_to_ai(monkeypatch: pytest.MonkeyPatch):
+    from tests.test_llm import paper_json  # noqa: PLC0415
+
+    fake, provider = broken_paper_with_llm(monkeypatch, paper_json(), opted_out=True)
+    assert provider.prompts == []
+    assert final_status(fake)[0] == "review"

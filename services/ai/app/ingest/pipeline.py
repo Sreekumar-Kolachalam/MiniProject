@@ -11,6 +11,8 @@ Errors (network, missing file) are raised so the worker retries the job.
 from typing import Any
 
 from ..files import MAX_UPLOAD_BYTES
+from ..llm.parse_fallback import llm_parse
+from ..llm.providers import Provider, get_provider
 from ..privacy import clean_stored_file, redact
 from ..supabase import PAPERS_BUCKET, Supabase
 from ..tagging.embedder import Embedder, default_embedder
@@ -42,7 +44,7 @@ async def load_paper(supabase: Supabase, paper_id: str) -> dict[str, Any]:
         "papers",
         {
             "id": f"eq.{paper_id}",
-            "select": "id,file_path,subject_id,"
+            "select": "id,file_path,subject_id,uploader_id,"
             "subject:subjects(university:universities(short_name))",
         },
     )
@@ -53,6 +55,31 @@ async def load_paper(supabase: Supabase, paper_id: str) -> dict[str, Any]:
 
 def university_of(paper: dict[str, Any]) -> str:
     return paper["subject"]["university"]["short_name"]
+
+
+def get_llm(supabase: Supabase) -> Provider | None:
+    """The optional AI provider (decision 0014); tests swap in a fake."""
+    return get_provider(supabase.settings, supabase.http)
+
+
+async def uploader_allows_ai(supabase: Supabase, uploader_id: str | None) -> bool:
+    """False when the uploader chose 'never send my content to AI'."""
+    if not uploader_id:
+        return True
+    rows = await supabase.select_as_service(
+        "ai_prefs", {"user_id": f"eq.{uploader_id}", "select": "never_send_content"}
+    )
+    return not (rows and rows[0]["never_send_content"])
+
+
+async def try_llm_parse(
+    supabase: Supabase, paper: dict[str, Any], text: str, main_total: int
+) -> list[ParsedQuestion] | None:
+    """One LLM attempt for a paper the regex splitter could not get right."""
+    provider = get_llm(supabase)
+    if provider is None or not await uploader_allows_ai(supabase, paper.get("uploader_id")):
+        return None
+    return await llm_parse(supabase, provider, text, main_total)
 
 
 def get_embedder() -> Embedder | None:
@@ -159,10 +186,15 @@ async def ingest_paper(job: dict[str, Any], supabase: Supabase) -> None:
         await set_paper_status(supabase, paper_id, "review", outcome)
         return
 
-    questions, main_total = outcome
+    questions, main_total, text = outcome
+    problems = validate(questions, main_total)
+    if problems:
+        # Optional AI layer: one structured-JSON attempt; if that fails too, keep 'review'.
+        llm_questions = await try_llm_parse(supabase, paper, text, main_total)
+        if llm_questions is not None:
+            questions, problems = llm_questions, []
     tags = await tag_questions(supabase, paper["subject_id"], questions)
     await replace_questions(supabase, paper_id, questions, tags)
-    problems = validate(questions, main_total)
     if problems:
         await set_paper_status(supabase, paper_id, "review", review_reason(problems))
     else:
@@ -175,8 +207,8 @@ async def ingest_paper(job: dict[str, Any], supabase: Supabase) -> None:
 
 async def _parse(
     supabase: Supabase, paper: dict[str, Any]
-) -> tuple[list[ParsedQuestion], int] | str:
-    """Parsed questions + expected marks per main question, or a review reason."""
+) -> tuple[list[ParsedQuestion], int, str] | str:
+    """Parsed questions, expected marks per main question and the paper text; or a review reason."""
     path: str = paper["file_path"]
     kind = path.rsplit(".", 1)[-1]
     data = await supabase.download(path, MAX_UPLOAD_BYTES)
@@ -201,7 +233,7 @@ async def _parse(
         if not ocr.trusted:
             return UNREADABLE
         text = fmt.normalize_ocr_text(ocr.text)
-    return fmt.split_questions(text), fmt.MAIN_QUESTION_TOTAL
+    return fmt.split_questions(text), fmt.MAIN_QUESTION_TOTAL, text
 
 
 def _typed_pdf_text(data: bytes) -> str | None:

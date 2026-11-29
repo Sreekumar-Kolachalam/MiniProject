@@ -2,7 +2,9 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
+import { AskAi } from "@/components/ai/ask-ai";
 import { AnswerGuide } from "@/components/guide/answer-guide";
+import { loadAiPrefs } from "@/lib/ai-features-server";
 import { searchContent, type SearchResult } from "@/lib/ai";
 import { createClient } from "@/lib/supabase/server";
 
@@ -42,6 +44,7 @@ async function Results({ searchParams }: { searchParams: Promise<Record<string, 
   const supabase = await createClient();
   const { data: subjects } = await supabase.from("subjects").select("id, code").order("code").limit(50);
 
+  const ai = await loadAiPrefs();
   let results: SearchResult[] | null = null;
   let failed = false;
   if (q.length >= 2) {
@@ -76,6 +79,12 @@ async function Results({ searchParams }: { searchParams: Promise<Record<string, 
 
       {failed && <p role="alert" className="text-sm text-destructive">Search isn&apos;t available right now. Try again in a minute.</p>}
       {results && results.length === 0 && <p className="text-sm text-muted-foreground">Nothing found for &ldquo;{q}&rdquo;. Try fewer or different words.</p>}
+      {ai.ai_features && results && results.length > 0 && (
+        <AskAi
+          label="Write an answer from these sources"
+          feature={{ kind: "search-answer", body: { q, subject_id: subject || undefined } }}
+        />
+      )}
       {results && results.length > 0 && (
         <ul className="flex flex-col gap-2" aria-label={`Results for ${q}`}>
           {results.map((r) => <ResultCard key={`${r.kind}-${r.id}`} r={r} />)}

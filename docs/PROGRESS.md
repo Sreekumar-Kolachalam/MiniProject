@@ -24,7 +24,7 @@ Last updated: 2026-11-29.
 | 3.3 | Notifications | done (needs you: keys; web push needs approval) | Email + Telegram + schedules + idempotency built and tested; "plan on Telegram at 7 AM" needs your bot token. |
 | 3.4 | Answer-format guides and search | done | Searching 'cocomo' returns the COCOMO questions, the topic and the COCOMO notes (checked live). Fixed a Step 2.1 repeats bug on the way. |
 | 4.1 | Security and privacy hardening | done | RLS on every table, two-user test on all private tables, rate limits (429), metadata stripping and redaction, dependency audit clean. Prod Supabase settings check needs you. |
-| 4.2 | Optional AI layer | todo | |
+| 4.2 | Optional AI layer | done (needs you) | Opt-in features, cache, 20/day, kill switch, parse fallback; AI off changes nothing. Needs your model: Ollama install or API key + approval for the `anthropic` package. |
 | 5.1 | College knowledge base and assistant | todo | |
 
 ---
@@ -591,3 +591,34 @@ Last updated: 2026-11-29.
 - No external penetration test; the production Supabase project's settings (Auth rate limits, email confirmation) must be checked when it is created (needs you).
 
 **In simple words:** We checked that every table is locked down and that one student can never see or change another student's private data, across every private table. Students now hit polite limits (for example 20 uploads a day) so nobody can flood the system. Before a shared paper or note is used, the system wipes hidden file details such as the author's name or a photo's GPS location, and blanks out USNs, phone numbers and emails in the text. Package checks found no known security holes.
+
+### 4.2 Optional AI layer
+**Plan**
+1. Decision 0014: three switches (server provider, admin kill switch, student setting), providers `ollama` + Claude API (SDK needs approval), cache, 20/day, redaction.
+2. Migration: `ai_prefs` (owner RLS: ai_features, never_send_content, both default off), `app_flags` (kill switch; read by all, admins change), `llm_cache` (service role only).
+3. `services/ai/app/llm/`: `complete()` wrapper (switch checks, redaction, cache, limit, provider errors → None), providers, prompt builders and pydantic-checked parse fallback.
+4. `POST /ai/{feature}` for plan explanation, topic explanation, search answer with citations, example answer; each returns `{available: false, reason}` when AI is off so the UI keeps the deterministic content.
+5. Pipeline: when validation fails, try the LLM once (unless the uploader opted out); keep 'review' if still invalid.
+6. Web: Settings → AI features (two toggles), "Ask AI" buttons only when on, admin kill switch.
+7. Tests: AI off changes nothing; limits; kill switch; cache; redaction in prompts; invalid JSON keeps review; RLS on the new tables.
+
+**Built**
+- Migration `…000013_ai_layer.sql`: `ai_prefs` (owner-only RLS; AI features and "never send my content", both off by default), `app_flags` (the `ai` kill switch: everyone reads, only admins change), `llm_cache` (service role only).
+- `services/ai/app/llm/`: `complete()` checks, in order, the server provider, the kill switch, redaction (`redact()` from 4.1), the cache (SHA-256 of provider + model + prompt), and the 20/day student limit, then calls the provider. Every "no" becomes a readable reason; a failing model never breaks a request. Providers: Ollama (REST) and the Claude API through the official `anthropic` SDK (lazy import; **not installed — needs your approval**, until then it counts as AI off).
+- `POST /ai/plan-explanation | topic | search-answer | example-answer` and `GET /ai/status`. The search answer is built only from the sources found for the student (RLS applies) and cites them as [n]; with no sources it says "I don't know from the available sources." without calling the model.
+- Parsing fallback: when the regex result fails validation, one JSON attempt (pydantic + the same `validate()`); still invalid → 'review'. Skipped for uploaders who chose "never send my content".
+- Web: Settings → AI features; "Ask AI" buttons on the plan, question and search pages, shown only to students who turned AI on; admin kill switch on `/admin/moderation`.
+- Tests: SQL `security.sql` (+5: ai_prefs two-user, kill switch admin-only, cache hidden); AI 283 (+35); web 152 (+9).
+
+**Checks**
+- ✅ Turning AI off changes nothing except the optional features: with the provider off, all 248 earlier AI tests pass unchanged, the parser is still 109/109, and every AI endpoint answers `available: false` with a reason while the page keeps its deterministic content.
+- ✅ Limits and kill switch work (live on local Supabase with a stand-in model): not opted in → refused; opted in → answer; same request → served from the cache without calling the model; admin switch off → refused; 21st request of the day → refused; provider off → refused.
+- Real model output was not tested: no Ollama install or API key here (needs you).
+
+**Weak**
+- Answer quality is unmeasured until a real model is connected; prompts may need tuning.
+- The `anthropic` package needs approval before the hosted provider can run; Ollama needs installing for local use.
+- Cached answers are shared between students for identical prompts (fine for syllabus/question prompts; plan prompts differ per student).
+- No streaming: long answers arrive in one piece after a few seconds.
+
+**In simple words:** We added optional AI helpers: a plain-words explanation of your week, "explain this topic simply", a written search answer that cites where each fact came from, and an example answer for a question. They are off unless the server has a model, the admins haven't pulled the kill switch, and the student turned them on. Each student gets 20 a day, repeated questions are answered from a cache, and names, emails and USNs are stripped before anything is sent. With AI off, the app works exactly as before.

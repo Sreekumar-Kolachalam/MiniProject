@@ -1,0 +1,205 @@
+"""Opt-in AI features (decision 0014). Every answer has `available`; when it is false the web
+app keeps showing its deterministic content (plan reasons, answer guides, search results)."""
+
+from datetime import timedelta
+from typing import Annotated, Any
+from uuid import UUID
+
+import httpx
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+
+from .auth import CurrentUser, current_user, get_http_client, get_supabase
+from .config import Settings, get_settings
+from .llm.client import AiUnavailable, Completion, ai_switched_on, complete
+from .llm.prompts import (
+    GROUNDED,
+    NOT_FOUND,
+    TUTOR,
+    example_answer_prompt,
+    plan_prompt,
+    search_prompt,
+    topic_prompt,
+)
+from .llm.providers import Provider, get_provider
+from .planner.service import today_ist
+from .supabase import Supabase
+
+router = APIRouter(prefix="/ai", tags=["ai"])
+MAX_SOURCES = 5
+PLAN_DAYS = 7
+
+
+class AiAnswer(BaseModel):
+    available: bool
+    text: str | None = None
+    reason: str | None = None
+    cached: bool = False
+    sources: list[dict[str, Any]] = []
+
+
+class AiStatus(BaseModel):
+    server: bool  # a provider is configured
+    switched_on: bool  # the admins' kill switch
+    ai_features: bool  # the student's setting
+    never_send_content: bool
+
+
+def provider_dep(
+    settings: Annotated[Settings, Depends(get_settings)],
+    client: Annotated[httpx.AsyncClient, Depends(get_http_client)],
+) -> Provider | None:
+    return get_provider(settings, client)
+
+
+ProviderDep = Annotated[Provider | None, Depends(provider_dep)]
+UserDep = Annotated[CurrentUser, Depends(current_user)]
+SupabaseDep = Annotated[Supabase, Depends(get_supabase)]
+
+
+async def prefs_of(supabase: Supabase, user: CurrentUser) -> dict[str, bool]:
+    rows = await supabase.select_as_user(
+        user.access_token,
+        "ai_prefs",
+        {"user_id": f"eq.{user.id}", "select": "ai_features,never_send_content"},
+    )
+    return rows[0] if rows else {"ai_features": False, "never_send_content": False}
+
+
+async def require_opt_in(supabase: Supabase, user: CurrentUser, own_content: bool) -> None:
+    prefs = await prefs_of(supabase, user)
+    if not prefs["ai_features"]:
+        raise AiUnavailable("Turn on AI features in Settings to use this")
+    if own_content and prefs["never_send_content"]:
+        raise AiUnavailable("You chose never to send your own content to AI")
+
+
+def answer(result: Completion, sources: list[dict[str, Any]] | None = None) -> AiAnswer:
+    return AiAnswer(available=True, text=result.text, cached=result.cached, sources=sources or [])
+
+
+@router.get("/status")
+async def status(user: UserDep, supabase: SupabaseDep, provider: ProviderDep) -> AiStatus:
+    prefs = await prefs_of(supabase, user)
+    return AiStatus(
+        server=provider is not None,
+        switched_on=await ai_switched_on(supabase),
+        ai_features=prefs["ai_features"],
+        never_send_content=prefs["never_send_content"],
+    )
+
+
+class PlanBody(BaseModel):
+    plan_id: UUID
+
+
+@router.post("/plan-explanation")
+async def plan_explanation(
+    body: PlanBody, user: UserDep, supabase: SupabaseDep, provider: ProviderDep
+) -> AiAnswer:
+    try:
+        await require_opt_in(supabase, user, own_content=True)
+        start = today_ist()
+        tasks = await supabase.select_as_user(
+            user.access_token,
+            "plan_tasks",
+            {
+                "plan_id": f"eq.{body.plan_id}",
+                "date": f"gte.{start}",
+                "and": f"(date.lt.{start + timedelta(days=PLAN_DAYS)})",
+                "select": "date,kind,minutes,reason,topic:syllabus_topics(name)",
+                "order": "date,kind",
+            },
+        )
+        if not tasks:
+            raise HTTPException(status_code=404, detail="No tasks in the next 7 days")
+        rows = [{**t, "topic": (t.get("topic") or {}).get("name")} for t in tasks]
+        result = await complete(
+            supabase, provider, plan_prompt(rows), system=TUTOR, user_id=user.id
+        )
+    except AiUnavailable as exc:
+        return AiAnswer(available=False, reason=exc.reason)
+    return answer(result)
+
+
+class TopicBody(BaseModel):
+    topic_id: UUID
+
+
+@router.post("/topic")
+async def explain_topic(
+    body: TopicBody, user: UserDep, supabase: SupabaseDep, provider: ProviderDep
+) -> AiAnswer:
+    try:
+        await require_opt_in(supabase, user, own_content=False)
+        rows = await supabase.select_as_user(
+            user.access_token,
+            "syllabus_topics",
+            {"id": f"eq.{body.topic_id}", "select": "name,keywords,unit:syllabus_units(title)"},
+        )
+        if not rows:
+            raise HTTPException(status_code=404, detail="Topic not found")
+        topic = rows[0]
+        prompt = topic_prompt(topic["name"], topic["unit"]["title"], topic.get("keywords") or [])
+        result = await complete(supabase, provider, prompt, system=TUTOR, user_id=user.id)
+    except AiUnavailable as exc:
+        return AiAnswer(available=False, reason=exc.reason)
+    return answer(result)
+
+
+class SearchBody(BaseModel):
+    q: str = Field(min_length=2, max_length=200)
+    subject_id: UUID | None = None
+
+
+@router.post("/search-answer")
+async def search_answer(
+    body: SearchBody, user: UserDep, supabase: SupabaseDep, provider: ProviderDep
+) -> AiAnswer:
+    try:
+        await require_opt_in(supabase, user, own_content=False)
+        # Retrieval runs as the student, so private papers/notes of others never get in.
+        sources = await supabase.rpc_as_user(
+            user.access_token,
+            "search_content",
+            {
+                "p_query": body.q.strip(),
+                "p_query_embedding": None,
+                "p_subject_id": str(body.subject_id) if body.subject_id else None,
+                "p_unit_no": None,
+                "p_types": ["question", "note", "topic"],
+                "p_limit": MAX_SOURCES,
+            },
+        )
+        if not sources:
+            return AiAnswer(available=True, text=NOT_FOUND)
+        prompt = search_prompt(body.q.strip(), sources)
+        result = await complete(supabase, provider, prompt, system=GROUNDED, user_id=user.id)
+    except AiUnavailable as exc:
+        return AiAnswer(available=False, reason=exc.reason)
+    return answer(result, sources)
+
+
+class ExampleBody(BaseModel):
+    question_id: UUID
+    guide: str = Field(default="", max_length=600)  # the web app's answer-guide steps
+
+
+@router.post("/example-answer")
+async def example_answer(
+    body: ExampleBody, user: UserDep, supabase: SupabaseDep, provider: ProviderDep
+) -> AiAnswer:
+    try:
+        await require_opt_in(supabase, user, own_content=False)
+        rows = await supabase.select_as_user(
+            user.access_token, "questions", {"id": f"eq.{body.question_id}", "select": "text,marks"}
+        )
+        if not rows:
+            raise HTTPException(status_code=404, detail="Question not found")
+        prompt = example_answer_prompt(rows[0]["text"], rows[0]["marks"], body.guide)
+        result = await complete(
+            supabase, provider, prompt, system=TUTOR, user_id=user.id, max_tokens=1500
+        )
+    except AiUnavailable as exc:
+        return AiAnswer(available=False, reason=exc.reason)
+    return answer(result)
