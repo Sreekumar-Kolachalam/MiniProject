@@ -6,7 +6,7 @@ Last updated: 2026-11-29.
 | Step | Title | Status | Note |
 |---|---|---|---|
 | 0.1 | Accounts and team setup (no code) | done (manual) | Docker Desktop 29.9 and Supabase CLI 3.4 installed on the lead's Mac (2026-11-29). |
-| 0.2 | Repository skeleton and CLAUDE.md | blocked | Built; both apps start and all lint/tests pass locally. Waiting for a push to see CI green on GitHub. |
+| 0.2 | Repository skeleton and CLAUDE.md | done | Both apps start; CI green on GitHub (run 46244616234, 2026-11-29). |
 | 0.3 | Database schema and security rules | done | `supabase db reset` works; 27/27 RLS checks pass on local Supabase. You verify: seed in Studio (needs Docker file sharing, see notes). |
 | 0.4 | Login and onboarding | done | Magic link → onboarding → BCS501 on dashboard works locally; refresh keeps login. Google button built; needs your Google OAuth setup to work. |
 | 0.5 | Connect the AI service and deploy both | blocked | Code done and verified locally (web → AI → Supabase works, no token = 401). Waiting for your Supabase dev project, Render and Vercel setup to go live. |
@@ -54,7 +54,7 @@ Last updated: 2026-11-29.
 - ✅ `npm run lint / typecheck / test / build` pass; `npm run dev` serves the page on :3000.
 - ✅ `ruff check`, `ruff format --check`, `pytest` (2 passed); `uvicorn app.main:app --reload` returns `{"status":"ok"}` on `/health`.
 - ✅ CLAUDE.md and architecture.md written from both PDFs.
-- ⏳ CI green on GitHub: needs a push (not done; waiting for your OK).
+- ✅ CI green on GitHub: first push 2026-11-29, both jobs (Web, AI service) passed in 37 s.
 
 **Weak**
 - Local Python is 3.15 (CI uses 3.11). Fine so far; if a library misbehaves, create the venv with Python 3.11.
