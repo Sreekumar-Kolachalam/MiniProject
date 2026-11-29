@@ -700,7 +700,7 @@ All 21 build-guide steps are built and tested. Everything runs locally (database
 - ✅ Fresh `supabase db reset`: 14 migrations, 9 SQL suites (161 checks) and the two-worker test pass; 31/31 tables have RLS.
 - ✅ AI service: ruff, 306 tests; parser 109/109; unit tagging 98.2%; assistant 30/30 tuning set, 18/20 held-out — **the same with embeddings off** (how the free Render image runs).
 - ✅ Production Docker image (Python 3.11) builds, `/health` OK, 401 without login, runs as non-root, Tesseract inside.
-- ✅ Web: lint, types, 165 tests, production build; `npm audit` and the 66 Python packages: 0 known vulnerabilities.
+- ✅ Web: lint, types, 164 tests, production build; `npm audit` and the 66 Python packages: 0 known vulnerabilities.
 - ✅ Live in the browser as a new student: login → onboarding → dashboard (AI service connected) → BCS501 analysis from 5 real papers through the real worker → plan → search → settings (AI on; with no model it says "AI is not set up" and keeps the normal content) → assistant.
 - Fixed during the re-check: (1) a deleted college document left a re-index job that failed and retried; now skipped quietly (test added). (2) On the assistant page, a question typed before the page finished loading was lost; the form now also works as a plain form (`/assistant?q=…`) (tests added). (3) `render.yaml` lacked `EMBEDDINGS=off` and the optional AI variables.
 - Your step-by-step list: `docs/YOUR-CHECKLIST.md`.
