@@ -166,6 +166,10 @@ async def ingest_paper(job: dict[str, Any], supabase: Supabase) -> None:
         await set_paper_status(supabase, paper_id, "review", review_reason(problems))
     else:
         await set_paper_status(supabase, paper_id, "done")
+        # A new processed paper changes the subject's analysis: recompute in the background.
+        await supabase.rpc_rows(
+            "enqueue_job", {"p_type": "analyse_subject", "p_target": paper["subject_id"]}
+        )
 
 
 async def _parse(

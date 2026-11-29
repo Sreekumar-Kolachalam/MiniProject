@@ -14,7 +14,7 @@ Last updated: 2026-11-29.
 | 1.2 | Text extraction and question splitting | done | Gold set 109/109 (100%) on the 5 VTU papers; OR groups stored; scanned PDF → review "needs OCR". |
 | 1.3 | Topic tagging and review queue | done (needs you for unseen accuracy) | Built and working; admin fix verified in the browser. Unseen-paper accuracy can't be measured until you add 2 unseen papers. |
 | 1.4 | OCR for scanned papers | done (needs you for real scans) | Simulated: 3/5 clear scans parsed perfectly (103/109 questions right), 5/5 blurry photos rejected with a helpful message. Real scans not tested yet. |
-| 2.1 | Topic-level analysis | todo | |
+| 2.1 | Topic-level analysis | done | BCS501 (5 papers): every paper totals 100; top topics and 17 repeated questions found. |
 | 2.2 | Shared-pool fallback | todo | |
 | 2.3 | Study-plan generator | todo | |
 | 2.4 | Dashboard, heatmap and plan UI | todo | |
@@ -282,3 +282,36 @@ Last updated: 2026-11-29.
 **How to try it:** `supabase start -x studio,edge-runtime`, start the web app, the AI service and `python -m app.worker`, log in at http://localhost:3000, open BCS501 → "Upload a paper". Make yourself admin (`update profiles set role='admin' …`) to see `/admin/review`.
 
 **What's weak:** no real unseen papers or real scans tested yet (accuracy numbers are on the papers we built from); OCR tuned on simulated scans; worker not hosted online.
+
+### 2.1 Topic-level analysis
+**Plan**
+1. Migration: `subject_analysis` (one cached JSON result per subject, readable by students of that university, written by the service role); `papers.scheme_year` (optional, for down-weighting old-scheme papers); `enqueue_job()` that skips a duplicate queued job.
+2. `app/analysis/compute.py`: pure pandas functions on a questions table: topic frequency (papers it appeared in, and in the last N papers), marks per topic and unit counting ONE side of each OR group (average of the two sides), so each paper totals 100, not 200; older-scheme papers weigh 0.5.
+3. `app/analysis/repeats.py`: cluster questions from different papers by embedding cosine (≥ 0.85) or rapidfuzz token-set similarity (≥ 85), union-find; return clusters with the years asked.
+4. `app/analysis/trends.py`: per topic, compare the recent half of papers with the older half → rising / falling / steady (needs ≥ 4 papers).
+5. `analyse_subject` job: load shared, processed papers + questions, compute, upsert `subject_analysis`. Enqueued when a paper finishes processing.
+6. `GET /subjects/{id}/analysis`: topics, units, repeats, trends and a basis summary (papers, years, sources); computes on demand if nothing is cached.
+7. Unit tests on small fixtures (incl. OR counting) and a run on the 5 real BCS501 papers.
+
+**Built**
+- Migration `20261129000006_subject_analysis.sql`: `subject_analysis` (cached JSON per subject; readable within the subject's university; written by the service only), `papers.scheme_year`, `enqueue_job()` (no duplicate queued jobs).
+- `app/analysis/compute.py` (pandas): OR rule (average the two sides, so a paper = 100), topic table (papers asked in, share, in last 5, marks per paper; never-asked topics listed with 0), unit table, basis summary, older-scheme papers count 0.5.
+- `app/analysis/repeats.py`: union-find over questions from different papers; similar if embedding cosine ≥ 0.85 or rapidfuzz token-set ≥ 85.
+- `app/analysis/trends.py`: recent half vs older half of papers → rising / falling / steady (≥ 4 papers).
+- `app/analysis/service.py` + `analyse_subject` job (queued automatically when a paper becomes `done`) + `GET /subjects/{id}/analysis` (cached; computed on demand if missing; RLS decides who may read).
+- `scripts/load_sample_papers.py` (`.venv/bin/python -m scripts.load_sample_papers`): local-only helper that loads the 5 sample papers and prints the analysis.
+- Tests: AI 126 (+16: OR counting = 100 not 200, averaged OR sides, frequency/last-N, ordering, scheme weighting, units, basis, repeats via text and via embeddings, trends, endpoint 401/cached/404/compute, re-analysis queued only for `done` papers).
+
+**Checks**
+- ✅ Analysis for BCS501 shows top topics and repeated questions (local Supabase, 5 real papers, real worker):
+  - Top topics: Extreme Programming (XP) 5.0 marks/paper (5/5 papers), Other Agile Process Models 4.8 (5/5), Product vs process quality management 4.6 (4/5), Developing use cases 4.0 (4/5)…
+  - Repeats: "Explain COCOMO II model." asked in 5 papers; "Explain software process and software engineering practices." 5; "Explain SCRUM process…" 4; "Explain the Extreme Programming Process." 4 (17 clusters).
+- ✅ Totals per paper equal 100 marks, not 200: all 5 papers = 100.0. Units ≈ 20 each (21/20/19/20/20), confirming VTU's even unit weighting.
+
+**Weak**
+- 5 papers is a small base: "rising/falling" compares 2 papers with 2 papers, so treat trends as hints.
+- Repeat detection is pairwise (fine for hundreds of questions; would need an index for thousands).
+- Paper dates are year + exam type only, so two papers from the same year have no clear order.
+- Old-scheme weighting needs `papers.scheme_year`, which nothing sets yet (the upload form could ask later).
+
+**In simple words:** For each subject we now count which topics come up, how many marks they carry per paper, which exact questions keep repeating across years, and whether a topic is asked more or less lately. Because VTU lets you answer only one side of each OR choice, we count each OR pair once, so a paper is worth 100 marks, not 200. The result is saved, and it is recalculated automatically whenever a new paper finishes processing.

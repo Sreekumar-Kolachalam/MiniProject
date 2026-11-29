@@ -101,6 +101,20 @@ class Supabase:
         )
         self._check(response, f"insert {table}")
 
+    async def upsert_as_service(
+        self, table: str, rows: list[dict[str, Any]], on_conflict: str
+    ) -> None:
+        response = await self._client.post(
+            f"{self._url}/rest/v1/{table}",
+            headers={
+                **self._service_headers(),
+                "Prefer": "resolution=merge-duplicates,return=minimal",
+            },
+            params={"on_conflict": on_conflict},
+            json=rows,
+        )
+        self._check(response, f"upsert {table}")
+
     async def delete_as_service(self, table: str, match: dict[str, str]) -> None:
         response = await self._client.delete(
             f"{self._url}/rest/v1/{table}", headers=self._service_headers(), params=match

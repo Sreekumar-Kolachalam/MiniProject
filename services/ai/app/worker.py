@@ -16,6 +16,7 @@ from typing import Any
 
 import httpx
 
+from .analysis.service import analyse_subject
 from .config import get_settings
 from .ingest.pipeline import ingest_paper, set_paper_status
 from .supabase import Supabase
@@ -42,6 +43,7 @@ async def ingest_paper_gave_up(job: Job, error: str, supabase: Supabase) -> None
 
 HANDLERS: dict[str, JobType] = {
     "ingest_paper": JobType(run=ingest_paper, on_give_up=ingest_paper_gave_up),
+    "analyse_subject": JobType(run=analyse_subject),
 }
 
 

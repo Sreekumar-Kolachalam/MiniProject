@@ -26,6 +26,8 @@ class FakeSupabase:
     deletes: list[tuple[str, dict[str, str]]] = field(default_factory=list)
     fail_job_result: str = "queued"
     syllabus: list[dict[str, Any]] = field(default_factory=list)  # syllabus_units rows
+    enqueued: list[tuple[str, str]] = field(default_factory=list)
+    analyses: dict[str, dict[str, Any]] = field(default_factory=dict)  # subject_id -> result
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path
@@ -63,7 +65,11 @@ class FakeSupabase:
                 self.patches.append((table, dict(request.url.params), json.loads(request.content)))
                 return httpx.Response(204)
             if request.method == "POST":
-                self.inserted.setdefault(table, []).extend(json.loads(request.content))
+                rows = json.loads(request.content)
+                self.inserted.setdefault(table, []).extend(rows)
+                if table == "subject_analysis":
+                    for row in rows:
+                        self.analyses[row["subject_id"]] = row["result"]
                 return httpx.Response(201)
             if request.method == "DELETE":
                 self.deletes.append((table, dict(request.url.params)))
@@ -77,7 +83,12 @@ class FakeSupabase:
     def _select(self, table: str, request: httpx.Request, is_service: bool) -> list[dict[str, Any]]:
         wanted = request.url.params.get("id", "").removeprefix("eq.")
         if table == "subjects":
-            return [{"id": wanted}] if wanted == SUBJECT_ID else []
+            if wanted != SUBJECT_ID:
+                return []
+            return [{"id": wanted, "code": "BCS501", "scheme_year": 2022}]
+        if table == "subject_analysis":
+            subject = request.url.params.get("subject_id", "").removeprefix("eq.")
+            return [{"result": self.analyses[subject]}] if subject in self.analyses else []
         if table == "papers":
             visible = is_service or wanted in self.visible_papers
             row = self.papers.get(wanted)
@@ -120,6 +131,9 @@ class FakeSupabase:
             )
         if name == "claim_job":
             return httpx.Response(200, json=[self.claimable.pop(0)] if self.claimable else [])
+        if name == "enqueue_job":
+            self.enqueued.append((params["p_type"], params["p_target"]))
+            return httpx.Response(200, json="job-id")
         if name == "finish_job":
             return httpx.Response(204)
         if name == "fail_job":

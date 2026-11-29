@@ -12,6 +12,7 @@ from pydantic import BaseModel
 from .auth import CurrentUser, current_user, get_supabase
 from .config import get_settings
 from .papers import router as papers_router
+from .subjects import router as subjects_router
 from .supabase import Supabase
 
 SERVICE_NAME = "studypilot-ai"
@@ -36,6 +37,7 @@ def create_app(allowed_origins: list[str]) -> FastAPI:
     app.get("/health")(health)
     app.get("/me")(me)
     app.include_router(papers_router)
+    app.include_router(subjects_router)
     return app
 
 

@@ -100,6 +100,18 @@ def test_real_paper_is_split_saved_and_done():
     assert statuses == ["processing", "done"]
 
 
+def test_a_done_paper_queues_a_reanalysis_of_its_subject():
+    fake = fake_with(REAL_PAPER.read_bytes())
+    run(fake)
+    assert fake.enqueued == [("analyse_subject", SUBJECT)]
+
+
+def test_a_paper_in_review_does_not_change_the_analysis():
+    fake = fake_with(pdf(["", ""]))
+    run(fake)
+    assert fake.enqueued == []
+
+
 def test_reprocessing_replaces_questions():
     fake = fake_with(REAL_PAPER.read_bytes())
     run(fake)
