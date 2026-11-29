@@ -6,6 +6,7 @@ import pymupdf
 import pytest
 
 from app.config import Settings
+from app.ingest.ocr import UNREADABLE, tesseract_available
 from app.ingest.pipeline import NEEDS_OCR, IngestError, ingest_paper
 from app.supabase import Supabase
 from tests.fake_supabase import FakeSupabase
@@ -107,17 +108,66 @@ def test_reprocessing_replaces_questions():
     assert ("questions", {"paper_id": f"eq.{PAPER_ID}"}) in fake.deletes
 
 
-def test_scanned_pdf_goes_to_review_needing_ocr():
+needs_tesseract = pytest.mark.skipif(not tesseract_available(), reason="Tesseract not installed")
+
+
+def scanned_copy(pdf_bytes: bytes, dpi: int = 200) -> bytes:
+    """An image-only PDF of a typed PDF: what a scanner would produce."""
+    src = pymupdf.open(stream=pdf_bytes, filetype="pdf")
+    out = pymupdf.open()
+    for page in src:
+        pix = page.get_pixmap(dpi=dpi, colorspace=pymupdf.csGRAY)
+        new = out.new_page(width=page.rect.width, height=page.rect.height)
+        new.insert_image(new.rect, stream=pix.tobytes("png"))
+    return out.tobytes()
+
+
+def photo_of(pdf_bytes: bytes, scale: float, blur: float) -> bytes:
+    import io
+
+    from PIL import Image, ImageFilter
+
+    page = pymupdf.open(stream=pdf_bytes, filetype="pdf")[0]
+    img = Image.open(io.BytesIO(page.get_pixmap(dpi=200).tobytes("png"))).convert("L")
+    img = img.resize((int(img.width * scale), int(img.height * scale))).filter(
+        ImageFilter.GaussianBlur(blur)
+    )
+    buf = io.BytesIO()
+    img.save(buf, format="JPEG", quality=50)
+    return buf.getvalue()
+
+
+def test_scan_without_ocr_engine_goes_to_review_needing_ocr(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr("app.ingest.ocr.tesseract_available", lambda: False)
     fake = fake_with(pdf(["", ""]))
     run(fake)
     assert final_status(fake) == ("review", NEEDS_OCR)
     assert "questions" not in fake.inserted
 
 
-def test_photo_upload_goes_to_review_needing_ocr():
-    fake = fake_with(b"\xff\xd8\xff fake jpeg", ext="jpg")
+@needs_tesseract
+def test_blank_scan_is_unreadable():
+    fake = fake_with(pdf(["", ""]))
     run(fake)
-    assert final_status(fake) == ("review", NEEDS_OCR)
+    assert final_status(fake) == ("review", UNREADABLE)
+
+
+@needs_tesseract
+def test_clear_scan_is_read_with_ocr():
+    fake = fake_with(scanned_copy(REAL_PAPER.read_bytes()))
+    run(fake)
+    assert final_status(fake) == ("done", None)
+    rows = fake.inserted["questions"]
+    assert len(rows) == 20
+    assert all(r["marks"] == 10 for r in rows)
+
+
+@needs_tesseract
+def test_blurry_photo_is_rejected_with_a_helpful_message():
+    fake = fake_with(photo_of(REAL_PAPER.read_bytes(), scale=0.25, blur=2.5), ext="jpg")
+    run(fake)
+    assert final_status(fake) == ("review", UNREADABLE)
+    assert "clearer copy" in UNREADABLE
 
 
 def test_marks_not_adding_up_sends_paper_to_review_but_keeps_questions():

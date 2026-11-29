@@ -23,6 +23,17 @@ const STYLES: Record<PaperStatus, string> = {
 
 export const POLL_MS = 2000;
 
+/** Reasons from the AI service, rewritten for the student who uploaded the paper. */
+export function friendlyReason(reason: string): string {
+  if (reason.startsWith("unreadable")) {
+    return "We couldn't read this scan clearly. Please upload a sharper photo or PDF: good light, the whole page in view, no blur.";
+  }
+  if (reason === "needs OCR") {
+    return "This looks like a scan. We'll read it once scanned-paper support is switched on.";
+  }
+  return reason;
+}
+
 type Props = {
   paperId: string;
   initialStatus?: PaperStatus;
@@ -76,7 +87,7 @@ export function PaperStatusBadge({ paperId, initialStatus = "queued", load = loa
         {LABELS[info.status]}
       </span>
       {info.detail && (info.status === "failed" || info.status === "review") && (
-        <p className="text-xs text-muted-foreground">{info.detail}</p>
+        <p className="text-xs text-muted-foreground">{friendlyReason(info.detail)}</p>
       )}
       {lost && <p className="text-xs text-muted-foreground">Reconnecting…</p>}
     </div>

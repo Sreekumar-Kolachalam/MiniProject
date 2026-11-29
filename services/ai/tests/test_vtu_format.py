@@ -1,5 +1,5 @@
 from app.ingest.formats import get_format
-from app.ingest.formats.vtu import PATTERNS, or_group, split_questions
+from app.ingest.formats.vtu import PATTERNS, normalize_ocr_text, or_group, split_questions
 
 SAMPLE = """
 Fifth Semester Degree Examination
@@ -96,3 +96,49 @@ def test_patterns():
 def test_formats_are_looked_up_by_university():
     assert get_format("vtu") is not None
     assert get_format("UNKNOWN") is None
+
+
+# -- OCR text -----------------------------------------------------------------------
+OCR_TABLE = """USN | | BCSS501
+Module = 1 M|L{C
+Q.1_ | a. | Explain software process and practices. 10 | L2 | COl
+b. | Explain the waterfall model, with diagram. 10 | L2 | COl
+OR
+Q.2 | a. } Explain Boehm Spiral model with a neat diagram. Mention its | 10 | L2 | CO1
+advantages and disadvantages.
+b. | Explain the following software quality models. 10) L2
+i) McCall's Model.
+Medule-2
+"""
+
+OCR_NO_BORDERS = """Module - 5
+Q.09 a [Define software quality and explain its place in planning D COs 10
+b.
+Explain the ISO 9001 standard. Ll Cco4 10
+"""
+
+
+def test_ocr_table_rows_become_parser_lines():
+    rows = split_questions(normalize_ocr_text(OCR_TABLE))
+    assert [r.qid for r in rows] == ["Q1a", "Q1b", "Q2a", "Q2b"]
+    assert [r.marks for r in rows] == [10, 10, 10, 10]
+    assert rows[2].text.startswith("Explain Boehm Spiral model with a neat diagram.")
+    assert rows[2].text.endswith("Mention its advantages and disadvantages.")
+    assert rows[3].text == "Explain the following software quality models. i) McCall's Model."
+
+
+def test_ocr_misread_module_headings():
+    assert "Module - 2" in normalize_ocr_text("Medule-2").splitlines()
+    assert "Module - 1" in normalize_ocr_text("Module = 1 M|L{C").splitlines()
+
+
+def test_ocr_lines_without_borders_and_misread_labels():
+    rows = split_questions(normalize_ocr_text(OCR_NO_BORDERS))
+    assert [(r.qid, r.marks) for r in rows] == [("Q9a", 10), ("Q9b", 10)]
+    assert rows[0].text == "Define software quality and explain its place in planning"
+    assert rows[1].text == "Explain the ISO 9001 standard."
+
+
+def test_numbers_inside_sentences_are_not_marks():
+    lines = normalize_ocr_text("Explain the ISO 9001 standard and its 20").splitlines()
+    assert lines == ["Explain the ISO 9001 standard and its 20"]

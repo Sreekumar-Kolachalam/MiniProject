@@ -2,8 +2,9 @@
 
 Outcomes:
   done    questions saved and every check passed
-  review  a person needs to look (scan needs OCR, no format, checks failed);
+  review  a person needs to look (unreadable scan, no OCR engine, no format, checks failed);
           parsed questions are still saved so the reviewer can see them
+Scanned PDFs and photos go through OCR (Tesseract) and then the same rules as typed PDFs.
 Errors (network, missing file) are raised so the worker retries the job.
 """
 
@@ -16,6 +17,7 @@ from ..tagging.tagger import Tagger, TagResult, Topic
 from .extract import ExtractError, extract_pdf
 from .formats import get_format
 from .models import ParsedQuestion
+from .ocr import UNREADABLE, OcrUnavailable, ocr_file
 from .validate import validate
 
 NEEDS_OCR = "needs OCR"
@@ -171,19 +173,32 @@ async def _parse(
 ) -> tuple[list[ParsedQuestion], int] | str:
     """Parsed questions + expected marks per main question, or a review reason."""
     path: str = paper["file_path"]
-    if not path.endswith(".pdf"):
-        return NEEDS_OCR  # photos: OCR arrives in Step 1.4
+    kind = path.rsplit(".", 1)[-1]
     data = await supabase.download(path, MAX_UPLOAD_BYTES)
     if data is None:
         raise IngestError(f"file {path} not found in storage")
-    try:
-        extracted = extract_pdf(data)
-    except ExtractError:
-        return "The PDF could not be opened"
-    if extracted.looks_scanned:
-        return NEEDS_OCR
+
     university = university_of(paper)
     fmt = get_format(university)
     if fmt is None:
         return f"No question-paper format for {university} yet"
-    return fmt.split_questions(extracted.text), fmt.MAIN_QUESTION_TOTAL
+
+    try:
+        text = _typed_pdf_text(data) if kind == "pdf" else None
+    except ExtractError:
+        return "The PDF could not be opened"
+    if text is None:  # a photo, or a PDF that is really a scan
+        try:
+            ocr = ocr_file(data, kind)
+        except OcrUnavailable:
+            return NEEDS_OCR
+        if not ocr.trusted:
+            return UNREADABLE
+        text = fmt.normalize_ocr_text(ocr.text)
+    return fmt.split_questions(text), fmt.MAIN_QUESTION_TOTAL
+
+
+def _typed_pdf_text(data: bytes) -> str | None:
+    """Selectable text of a typed PDF, or None if it looks scanned (raises ExtractError)."""
+    extracted = extract_pdf(data)
+    return None if extracted.looks_scanned else extracted.text

@@ -7,6 +7,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /srv
 
+# Tesseract OCR engine (English) for scanned papers and photos.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng \
+    && rm -rf /var/lib/apt/lists/*
+
 # WITH_EMBEDDINGS=true adds sentence-transformers (+ PyTorch). Off by default to fit
 # small free-tier machines; the tagger then uses keywords + TF-IDF only.
 ARG WITH_EMBEDDINGS=false

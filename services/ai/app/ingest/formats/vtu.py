@@ -54,6 +54,107 @@ PATTERNS: dict[str, re.Pattern[str]] = {
 }
 
 
+# -- OCR text ---------------------------------------------------------------------------
+# Tesseract reads the question table row by row, e.g. "Q.2 | a. | Explain ... | 10 | L2 | CO1",
+# or without borders: "Q.01 a" / "Define ... LI col" with the marks on the next line.
+# OCR misreads: CO5 -> COS/col, L2 -> 12/Ll/LI/Ul, "|" -> } { ] [ J, Module -> Medule.
+_OCR_MODULE = re.compile(r"^\s*m.{1,3}ule\b\s*[^\w\s]*\s*(\d{1,2})\b", re.I)
+_OCR_QUESTION = re.compile(
+    r"^Q\.?\s*0*(\d{1,2})[\s_.]*(?:[JI|]?([a-e])[.)]?(?=\s|$))?\s*(.*)$", re.I
+)
+_OCR_SUBPART = re.compile(r"^([a-e])[.)]?$")
+_OCR_CO = re.compile(r"^C?C[O0Qo][\dlIiSs|]{1,2}$", re.I)
+_OCR_LEVEL = re.compile(r"^(?:L\d|[LIlU1£][1-6lIi2]|Dv|v\)|D|Li)$", re.I)  # only next to a CO
+_OCR_LABEL_STRICT = re.compile(r"^(?:L\d|C?C[O0Qo][\dlIiSs|]{1,2})$", re.I)  # safe alone
+_OCR_MARKS = re.compile(r"^(\d{1,2})[)\]}]?$")
+_OCR_BORDERS = str.maketrans({"}": "|", "{": "|", "]": "|", "[": "|"})
+
+
+def normalize_ocr_text(text: str) -> str:
+    """Turn OCR output into the one-item-per-line shape that split_questions expects."""
+    out: list[str] = []
+    for raw in text.splitlines():
+        if m := _OCR_MODULE.match(raw):
+            out.append(f"Module - {m.group(1)}")
+            continue
+        cells = [c.strip(" _") for c in raw.translate(_OCR_BORDERS).split("|")]
+        cells = [c for c in cells if c]
+        for i, cell in enumerate(cells):
+            out += _ocr_cell_lines(cell, rest=cells[i + 1 :])
+    return "\n".join(out)
+
+
+def _ocr_cell_lines(cell: str, rest: list[str]) -> list[str]:
+    if m := _OCR_QUESTION.match(cell):
+        lines = [f"Q.{m.group(1)}"]
+        if m.group(2):
+            lines.append(f"{m.group(2).lower()}.")
+        return lines + (_ocr_cell_lines(m.group(3), rest) if m.group(3) else [])
+    if _OCR_SUBPART.match(cell):
+        return [f"{cell[0]}."]
+    if _OCR_LABEL_STRICT.match(cell):
+        return []
+    if (columns := _column_tokens(cell)) is not None:
+        return columns
+    if m := _OCR_MARKS.match(cell):
+        return [m.group(1)]
+    if len(cell) > 3 and cell[0] in "abcde" and cell[1:3] in (". ", ") "):
+        return [f"{cell[0]}."] + _ocr_cell_lines(cell[3:].strip(), rest)  # "b. Explain ..."
+    text, marks = _split_tail(cell, rest)
+    return [text, marks] if marks else [text]
+
+
+def _column_tokens(cell: str) -> list[str] | None:
+    """If the cell holds only the marks/level/CO columns ('10) L2', 'Ll co2'), the marks in it.
+
+    Returns None when the cell contains real text.
+    """
+    tokens = cell.split()
+    if not tokens or not all(
+        _OCR_MARKS.match(t) or _OCR_CO.match(t) or _OCR_LEVEL.match(t) for t in tokens
+    ):
+        return None
+    if not any(_OCR_CO.match(t) or re.fullmatch(r"L\d", t) for t in tokens):
+        return None  # e.g. "D" or "Li" alone could be ordinary words
+    return [m.group(1) for t in tokens if (m := _OCR_MARKS.match(t))]
+
+
+def _split_tail(cell: str, rest: list[str]) -> tuple[str, str | None]:
+    """Peel marks / level / CO tokens off the end of a text cell, in any order.
+
+    'Define ... engineering. LI col 10' -> ('Define ... engineering.', '10')
+    'Explain COCOMO II model. 10' + next cells 'L2', 'CO5' -> ('Explain COCOMO II model.', '10')
+    """
+    tokens = cell.split()
+    marks: str | None = None
+    saw_label = False
+    while len(tokens) > 1:
+        last = tokens[-1]
+        if marks is None and (m := _OCR_MARKS.match(last)):
+            marks = m.group(1)
+        elif _OCR_CO.match(last):
+            saw_label = True
+            if len(tokens) > 2 and _OCR_LEVEL.match(tokens[-2]):
+                tokens.pop()
+        elif re.fullmatch(r"L\d", last):
+            saw_label = True
+        else:
+            break
+        tokens.pop()
+    text = " ".join(tokens)
+    if marks and not saw_label and not _marks_plausible(text, rest):
+        return cell, None  # a number that belongs to the sentence
+    return text, marks
+
+
+def _marks_plausible(text: str, rest: list[str]) -> bool:
+    """A bare trailing number is marks if label columns follow or the sentence has ended."""
+    labels_follow = bool(rest) and all(
+        _OCR_CO.match(r) or _OCR_LEVEL.match(r) or _column_tokens(r) is not None for r in rest
+    )
+    return labels_follow or text.endswith((".", "?", ")", ":"))
+
+
 def or_group(q_no: int) -> str:
     """VTU pairs Q1/Q2, Q3/Q4, ...: both sides of the choice get the same group."""
     first = q_no if q_no % 2 else q_no - 1

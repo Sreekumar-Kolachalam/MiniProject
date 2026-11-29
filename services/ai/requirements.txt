@@ -5,3 +5,5 @@ pydantic>=2.9
 httpx>=0.27
 pymupdf>=1.24
 scikit-learn>=1.5
+pytesseract>=0.3.10
+rapidfuzz>=3

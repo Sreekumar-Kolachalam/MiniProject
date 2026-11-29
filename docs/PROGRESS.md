@@ -13,7 +13,7 @@ Last updated: 2026-11-29.
 | 1.1 | Upload, storage and job queue | done | Same PDF twice = one paper; queued → processing → done (stub) shown live. Checked in the browser on local Supabase. |
 | 1.2 | Text extraction and question splitting | done | Gold set 109/109 (100%) on the 5 VTU papers; OR groups stored; scanned PDF → review "needs OCR". |
 | 1.3 | Topic tagging and review queue | done (needs you for unseen accuracy) | Built and working; admin fix verified in the browser. Unseen-paper accuracy can't be measured until you add 2 unseen papers. |
-| 1.4 | OCR for scanned papers | todo | |
+| 1.4 | OCR for scanned papers | done (needs you for real scans) | Simulated: 3/5 clear scans parsed perfectly (103/109 questions right), 5/5 blurry photos rejected with a helpful message. Real scans not tested yet. |
 | 2.1 | Topic-level analysis | todo | |
 | 2.2 | Shared-pool fallback | todo | |
 | 2.3 | Study-plan generator | todo | |
@@ -241,3 +241,44 @@ Last updated: 2026-11-29.
 2. Run `.venv/bin/python -m scripts.eval_tagger`. Target: 85%+ topic, 95%+ unit.
 
 **In simple words:** Every question now gets matched to a syllabus topic, not just a unit. First we look for topic words and known keywords (like "COCOMO"), then for similar wording, then for similar meaning using a small AI model that runs on our own server. The module printed in the paper is used as a strong hint. If we're not confident, we don't guess: the question goes to an admin page where a person picks the topic, and can teach the system a new keyword at the same time.
+
+### 1.4 OCR for scanned papers
+**Plan**
+1. Tesseract 5.5 (Homebrew) + `pytesseract` (approved in decision 0006). Pillow/numpy come with them.
+2. `app/ingest/ocr.py`: render scanned PDF pages at 300 dpi (PyMuPDF) or open the JPG/PNG; preprocess (grayscale, auto-contrast, deskew by testing small angles, upscale small photos); OCR with word confidences.
+3. Quality score = average word confidence + amount of text. Low quality → `review` with "unreadable - ask uploader for a clearer copy", shown on the upload status badge.
+4. OCR text comes out as table rows (`Q.2 | a. | text | 10 | L2 | CO1`); `vtu.normalize_ocr_text()` turns them into the same line shape as typed PDFs, then the same VTU rules + validation run.
+5. `scripts/eval_ocr.py`: there are no real scans yet, so it makes **simulated** scans of the 5 gold papers (slight tilt, noise, JPEG) and **simulated** blurry phone photos, and reports structure accuracy (question/part/marks vs gold) and text similarity (rapidfuzz). Clearly labelled simulated; real scans from you go in `tests/scans/`.
+6. Docker image and CI get the `tesseract-ocr` package; tests that need Tesseract skip when it isn't installed.
+
+**Built**
+- Tesseract 5.5 (Homebrew locally; `tesseract-ocr` in the Docker image and CI) + `pytesseract`, `rapidfuzz` (decision 0008).
+- `app/ingest/ocr.py`: render scanned PDF pages (300 dpi) or open photos (honours phone rotation), preprocess (grayscale, auto-contrast, deskew, upscale), OCR with word confidences, quality score, `UNREADABLE` message.
+- `vtu.normalize_ocr_text()`: turns OCR table rows into parser lines. It handles `|` borders read as `} { ] [`, "Module = 1"/"Medule-3", `Q.01 a`/`Q.02 Ja`, marks/level/CO in any order at the end of a line, and misread labels (`COS`, `col`, `Cco4`, `£2`, `Ll`, `v)`). Numbers inside sentences (e.g. "ISO 9001") are left alone.
+- Pipeline: photos and scanned PDFs → OCR → same VTU rules + 20-mark check. No Tesseract → "needs OCR"; low quality → "unreadable - ask uploader for a clearer copy".
+- Web: the status badge turns those reasons into plain advice for the student ("Please upload a sharper photo or PDF…").
+- `scripts/eval_ocr.py`: OCR report on SIMULATED clear scans and blurry photos of the 5 gold papers. `tests/scans/` is waiting for real scans.
+- Tests: AI 110 (+6: OCR normaliser cases, pipeline with a real scanned copy → done, blurry photo → unreadable, blank scan → unreadable, no engine → needs OCR), web 59 (+2).
+
+**Checks**
+- ✅ (Simulated) clear scans parse: `eval_ocr` gives 3/5 papers fully correct and 103/109 questions with the right number/part/marks, text similarity 84-99%. The other 2 go to `review` with exact reasons, never into the analysis. A clean scanned copy of the Dec-2024 paper → `done` with all 20 questions (pipeline test).
+- ✅ Blurry photos are rejected with a helpful message: 5/5 simulated blurry photos rejected; on local Supabase a blurry JPG and a blank scan → `review` "unreadable - ask uploader for a clearer copy", shown to the student as a request for a sharper copy.
+- 👤 **Needs you:** 3-5 real scans/photos in `services/ai/tests/scans/` to measure real OCR accuracy.
+
+**Weak**
+- Only simulated scans tested. Real phone photos (shadows, curved pages, handwriting) will be harder.
+- When OCR drops a sub-part letter ("b." unread), that question can't be recovered and the paper goes to review. A reviewer would need to fix it by hand (no editor for that yet).
+- OCR adds ~1-2 s per page on the worker.
+- After three tuning rounds I stopped adjusting the OCR clean-up rules; more tuning should use real scans, not simulated ones.
+
+**In simple words:** Students can now upload a scanned PDF or a phone photo of a paper. We straighten and clean the image, read the text with Tesseract (a free OCR engine), and score how sure it is. If the photo is too blurry, we don't guess: the student is asked for a clearer copy. If it's readable, the text goes through exactly the same VTU rules and 20-mark checks as typed PDFs, so mistakes end up with a reviewer, not in the analysis.
+
+---
+
+## Phase 1 summary (Papers in, questions out)
+
+**What works:** upload a paper (PDF/JPG/PNG) → duplicate check → background job → text from typed PDFs or OCR for scans → questions split with VTU rules and OR pairs → 20-mark check → every question tagged to a syllabus topic (keywords, TF-IDF, optional embeddings) → anything uncertain goes to a review status or the admin review queue.
+
+**How to try it:** `supabase start -x studio,edge-runtime`, start the web app, the AI service and `python -m app.worker`, log in at http://localhost:3000, open BCS501 → "Upload a paper". Make yourself admin (`update profiles set role='admin' …`) to see `/admin/review`.
+
+**What's weak:** no real unseen papers or real scans tested yet (accuracy numbers are on the papers we built from); OCR tuned on simulated scans; worker not hosted online.
