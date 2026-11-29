@@ -62,6 +62,33 @@ class Supabase:
         )
         return self._check(response, f"read {table}").json()
 
+    async def insert_as_user(
+        self, access_token: str, table: str, rows: list[dict[str, Any]]
+    ) -> list[dict[str, Any]]:
+        response = await self._client.post(
+            f"{self._url}/rest/v1/{table}",
+            headers={**self._user_headers(access_token), "Prefer": "return=representation"},
+            json=rows,
+        )
+        return self._check(response, f"insert {table}").json()
+
+    async def delete_as_user(self, access_token: str, table: str, match: dict[str, str]) -> None:
+        response = await self._client.delete(
+            f"{self._url}/rest/v1/{table}", headers=self._user_headers(access_token), params=match
+        )
+        self._check(response, f"delete {table}")
+
+    async def update_as_user(
+        self, access_token: str, table: str, match: dict[str, str], values: dict[str, Any]
+    ) -> None:
+        response = await self._client.patch(
+            f"{self._url}/rest/v1/{table}",
+            headers={**self._user_headers(access_token), "Prefer": "return=minimal"},
+            params=match,
+            json=values,
+        )
+        self._check(response, f"update {table}")
+
     async def get_profile(self, access_token: str, user_id: str) -> dict[str, Any] | None:
         rows = await self.select_as_user(
             access_token,

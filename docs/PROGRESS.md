@@ -16,7 +16,7 @@ Last updated: 2026-11-29.
 | 1.4 | OCR for scanned papers | done (needs you for real scans) | Simulated: 3/5 clear scans parsed perfectly (103/109 questions right), 5/5 blurry photos rejected with a helpful message. Real scans not tested yet. |
 | 2.1 | Topic-level analysis | done | BCS501 (5 papers): every paper totals 100; top topics and 17 repeated questions found. |
 | 2.2 | Shared-pool fallback | done | A brand-new student sees the BCS501 analysis with "Based on 5 papers from VTU (2024–2026)"; private papers are never used. |
-| 2.3 | Study-plan generator | todo | |
+| 2.3 | Study-plan generator | done | Plans respect the hours budget; replanning after a missed day works (local Supabase). Minutes per topic: decision 0009. |
 | 2.4 | Dashboard, heatmap and plan UI | todo | |
 | 2.5 | MVP launch to one class | todo | |
 | 3.1 | Notes sharing | todo | |
@@ -342,3 +342,29 @@ Last updated: 2026-11-29.
 - The minimum of 3 papers before widening is a guess (decision 0006 defaults).
 
 **In simple words:** A student who has uploaded nothing still gets an analysis. We first use their own papers, then papers shared by classmates, then by anyone at their university, and as a last resort papers from a similar subject at another university, clearly marked "approximate". Other students' private papers are never used. The page always says what the analysis is based on, like "Based on 5 papers from VTU (2024–2026)".
+
+### 2.3 Study-plan generator
+**Plan**
+1. `app/planner/core.py` (pure, no database): inputs are exams, hours per day (optional per weekday), start date, and for each subject its topic analysis, the student's confidence per topic and the repeated questions. Output: dated tasks (study / revision / pyq) with minutes and a reason, plus notes for anything that didn't fit.
+2. Rules from decision 0009: priority formula, 45–90 min per topic by marks, spaced revision +1/+3/+7/+14, PYQ day(s) before each exam, interleave subjects by priority (urgency favours the nearest exam).
+3. Replanning: keep done tasks, subtract the minutes already studied, plan the rest from today.
+4. `POST /plans`: reads the student's exams and confidence, gets each subject's analysis (shared pool), saves one `study_plans` row per subject + its `plan_tasks` as the student (RLS). `POST /plans/{id}/replan`: deletes the student's future unfinished tasks and plans again from today, keeping completed ones.
+5. Tests: budget never exceeded, revisions only after first study, nothing on or after the exam, exam tomorrow, 0 hours, 5 subjects, replan after a missed day.
+
+**Built**
+- `app/planner/core.py` (pure): priority formula, 45–90 min per topic by marks (60 in syllabus-only mode), confidence 5 = skip, revisions +1/+3/+7/+14 (never on/after the exam or on PYQ days), 1–2 PYQ days before each exam with the most repeated questions, subjects interleaved by priority × urgency, per-weekday hours, minutes already used today, minutes already studied (replan). Every task has a reason; anything that doesn't fit is listed in `notes`.
+- `app/planner/service.py`: reads the student's exams and confidence (as the student), each subject's analysis from its shared pool (or every syllabus topic if there are no papers), saves `study_plans` + `plan_tasks` as the student (RLS). Replan keeps done tasks and past days, deletes future unfinished tasks, plans again from today.
+- `POST /plans` {hours_per_day, hours_by_weekday?, start_date?} → plans, tasks, notes; `POST /plans/{id}/replan`.
+- Tests: AI 165 (+26: budget never exceeded for 4 budgets, per-weekday hours, revisions only after first study at the right offsets, nothing on/after the exam, PYQ days with repeats, exam tomorrow, 0 hours, past exams, 5 subjects interleaved nearest-exam-first, confidence skip, 45–90 minutes, reasons, syllabus-only, replan subtracts studied minutes, used-today budget, endpoint validation/400/404).
+
+**Checks**
+- ✅ Plans respect the hours budget: local Supabase, BCS501 exam in 14 days, 2 h/day → 55 tasks (21 study, 32 revision, 2 PYQ), max 120 min on any day, nothing on/after the exam, PYQ on the 2 days before ("Most repeated: Explain COCOMO II model. (asked 5x)"), the topic rated 5/5 not studied.
+- ✅ Replanning after a missed day works: with yesterday missed and one of today's tasks done, replan kept the done task and the missed ones (shown as not done), rescheduled the missed topics from today, and today stayed within 120 min. Replanning another student's plan → 404.
+
+**Weak**
+- With 62 BCS501 topics, 2 h/day for 2 weeks can't cover everything: low-priority topics end up in `notes` (the UI should show this clearly).
+- No "teaching hours per topic" from the syllabus yet; minutes come from marks only.
+- Replan regenerates all of the student's latest plans together (needed to share the daily hours across subjects).
+- Dates use India time (IST) for "today".
+
+**In simple words:** Given the exam date, how many hours a student has each day and how confident they feel about each topic, the planner fills each day with the most important topics first. Important means asked often, worth many marks, the student feels weak on it, and the exam is close. It adds short revisions 1, 3, 7 and 14 days after first study, and keeps the last day or two before the exam for solving past papers, especially the most repeated questions. Every task says why it's there. If a day is missed, "replan" keeps what's done and spreads the rest from today.
