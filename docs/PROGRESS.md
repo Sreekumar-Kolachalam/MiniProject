@@ -5,9 +5,9 @@ Last updated: 2026-11-29.
 
 | Step | Title | Status | Note |
 |---|---|---|---|
-| 0.1 | Accounts and team setup (no code) | done (manual) | Docker Desktop and the Supabase CLI are not installed on the lead's Mac yet, so this step's local tools are missing. |
+| 0.1 | Accounts and team setup (no code) | done (manual) | Docker Desktop 29.9 and Supabase CLI 3.4 installed on the lead's Mac (2026-11-29). |
 | 0.2 | Repository skeleton and CLAUDE.md | blocked | Built; both apps start and all lint/tests pass locally. Waiting for a push to see CI green on GitHub. |
-| 0.3 | Database schema and security rules | blocked | Committed; 27 RLS checks pass on a local Postgres 18 stand-in. Needs Docker + Supabase CLI for `supabase init` / `db reset` / Studio. |
+| 0.3 | Database schema and security rules | blocked | `supabase db reset` works and all 27 RLS checks pass on local Supabase. Only Studio is left: Docker can't read /Library/Sreekumar until you share that folder. |
 | 0.4 | Login and onboarding | todo | |
 | 0.5 | Connect the AI service and deploy both | todo | |
 | 1.1 | Upload, storage and job queue | todo | |
@@ -65,5 +65,6 @@ Last updated: 2026-11-29.
 - Built: `supabase/migrations/20261129000001_schema.sql` (all tables, pgvector, HNSW indexes), `…000002_rls.sql` (RLS + `mark_announcement_official`), `supabase/seed.sql` (VTU, one college, CSE, BCS501, 5 units, 62 topics), `supabase/tests/rls_isolation.sql` (27 checks, users A/B/C).
 - Verified: on Postgres 18 + pgvector with a stand-in for Supabase's `auth` schema, all 27 checks pass; a deliberately leaky policy makes the test fail.
 - Fixed in audit: added `papers (subject_id, year)` index (architecture doc asks for it).
-- Not verified: `supabase db reset`, seed in Studio. `supabase/config.toml` missing (created by `supabase init`).
+- Real Supabase (CLI 3.4, Postgres 17): `supabase init` created `supabase/config.jsonc` (defaults). `supabase db reset` applies both migrations + seed cleanly; 21 public tables, 0 without RLS; seed = 1 university, BCS501, 5 units, 62 topics; `rls_isolation.sql` 27/27 pass.
+- ⏳ Seed visible in Studio: Studio's container needs Docker file sharing for `/Library/Sreekumar` (Docker Desktop > Settings > Resources > File sharing). Until then run `supabase start -x studio,edge-runtime`.
 - Weak: topic `keywords` seeded empty (prototype keywords are per unit; fill in Step 1.3). Papers have no `status_reason` column and jobs have no lock columns yet (Steps 1.1/1.2).
