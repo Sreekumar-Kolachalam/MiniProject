@@ -1,5 +1,23 @@
+# Python
 .venv/
 __pycache__/
 .pytest_cache/
+.ruff_cache/
+
+# Node / Next.js
+node_modules/
+.next/
+*.tsbuildinfo
+
+# Secrets: only .env.example files are committed
+.env
+.env.*
+!.env.example
+
+# Supabase CLI local state
+supabase/.branches/
+supabase/.temp/
+
+# OS / local data
 .DS_Store
 dataset/
