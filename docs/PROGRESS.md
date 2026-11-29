@@ -12,7 +12,7 @@ Last updated: 2026-11-29.
 | 0.5 | Connect the AI service and deploy both | blocked | Code done and verified locally (web → AI → Supabase works, no token = 401). Waiting for your Supabase dev project, Render and Vercel setup to go live. |
 | 1.1 | Upload, storage and job queue | done | Same PDF twice = one paper; queued → processing → done (stub) shown live. Checked in the browser on local Supabase. |
 | 1.2 | Text extraction and question splitting | done | Gold set 109/109 (100%) on the 5 VTU papers; OR groups stored; scanned PDF → review "needs OCR". |
-| 1.3 | Topic tagging and review queue | todo | |
+| 1.3 | Topic tagging and review queue | in progress | |
 | 1.4 | OCR for scanned papers | todo | |
 | 2.1 | Topic-level analysis | todo | |
 | 2.2 | Shared-pool fallback | todo | |
@@ -201,3 +201,13 @@ Last updated: 2026-11-29.
 - Lesson learned: a leftover worker from Step 1.1 kept running old code and took test jobs. The lock test now refuses to run while a worker is running.
 
 **In simple words:** The worker can now actually read a question paper. It pulls the text out of the PDF and uses the VTU rules to find each module, question and sub-part with its marks. It also notes that Q1 and Q2 are an either/or choice, so later we only count one side. Then it checks every main question adds up to 20 marks. If anything looks off, or the PDF is a scan we can't read yet, the paper goes to "review" with the reason instead of being trusted. On the 5 checked papers it gets all 109 sub-questions exactly right.
+
+### 1.3 Topic tagging and review queue
+**Plan**
+1. Migration: fill `syllabus_topics.keywords` for BCS501 (the prototype's extra keywords, moved from unit level to the right topic); `questions.needs_review`; admin-only functions `review_queue()` and `fix_question_tag()` (save a fix, optionally add a keyword to the topic).
+2. `app/tagging/`: a `Tagger` built from a subject's units/topics. Order: (1) keyword match on topic names + keywords, (2) TF-IDF similarity against topic name + keywords + unit title, (3) embedding similarity with all-MiniLM-L6-v2. Record `tag_method` and `tag_confidence`; store the 384-d embedding on every question.
+3. The printed module is a strong hint: topics in that unit get a score boost, but a clearly better match elsewhere still wins.
+4. Below the confidence threshold: `topic_id` stays null, `unit_id` comes from the printed module, `needs_review = true`.
+5. Pipeline: tag after splitting; the embedder is optional (env `EMBEDDINGS=off` or missing package → keyword + TF-IDF only), so CI stays light.
+6. Web `/admin/review` (admins only): untagged/low-confidence questions, topic dropdown grouped by unit, optional "add keyword", saves through `fix_question_tag`.
+7. `scripts/eval_tagger.py`: accuracy for the original 5 papers and for `tests/gold/unseen/` separately (unit agreement with the printed module as a proxy where topic labels don't exist yet).

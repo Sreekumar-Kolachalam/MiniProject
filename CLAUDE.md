@@ -65,4 +65,6 @@ prototype/           Streamlit prototype. DO NOT CHANGE. Reuse its logic by port
 - **Python:** fastapi, uvicorn, pydantic, pymupdf, pandas, scikit-learn, rapidfuzz, dateparser,
   sentence-transformers, pytest, httpx, supabase, ruff
 
-Anything else: ask first.
+- **Approved 2026-11-29 for OCR (Step 1.4):** pytesseract (Python) and the Tesseract engine (Homebrew).
+
+Anything else: ask first. See `docs/decisions/0006-autonomous-build-defaults.md` for the autonomous-build rules.
