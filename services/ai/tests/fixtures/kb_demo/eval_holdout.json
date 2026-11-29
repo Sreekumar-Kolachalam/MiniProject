@@ -1,0 +1,25 @@
+{
+  "note": "HELD-OUT assistant questions, written and committed BEFORE the Step 5.1 tuning pass. Never tune on these; score them once per change and report. Same DEMO documents. expected = text that must appear in the answer; null = must say it doesn't know.",
+  "questions": [
+    {"q": "Where is the CSE department office?", "expected": "Block B"},
+    {"q": "When does IA-3 take place?", "expected": "24 November"},
+    {"q": "Who is the head of the civil engineering department?", "expected": null},
+    {"q": "What is the late fee for tuition?", "expected": "500 rupees"},
+    {"q": "Can I write the exam if I come 45 minutes late?", "expected": "30 minutes"},
+    {"q": "How long can I keep a library book?", "expected": "14 days"},
+    {"q": "When is the convocation ceremony?", "expected": null},
+    {"q": "What is the minimum CIE score to be eligible for SEE?", "expected": "40 percent"},
+    {"q": "When does the odd semester begin?", "expected": "18 August"},
+    {"q": "Who is the placement officer?", "expected": "Rohan Desai"},
+    {"q": "How do I get a bus pass?", "expected": null},
+    {"q": "What time is breakfast in the hostel mess?", "expected": "7:00 to 8:30 AM"},
+    {"q": "Is the library open on Sunday?", "expected": "closed on Sundays"},
+    {"q": "What should I carry to the exam?", "expected": "hall ticket"},
+    {"q": "What is the dress code for students?", "expected": null},
+    {"q": "When was the institute founded?", "expected": "1998"},
+    {"q": "What is the last working day of the semester?", "expected": "5 December"},
+    {"q": "Who signs internship letters?", "expected": "head of department"},
+    {"q": "Who is the hostel warden?", "expected": null},
+    {"q": "How can I pay my fees?", "expected": "fee portal"}
+  ]
+}

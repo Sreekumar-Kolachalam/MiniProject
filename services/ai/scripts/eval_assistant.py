@@ -3,7 +3,8 @@
 LOCAL ONLY: loads the demo documents into the local Supabase for the seed's fictional
 Demo Institute of Technology, indexes them, then asks every question through the same
 `ask()` code the API uses (search mode, no model). Run from services/ai:
-    .venv/bin/python -m scripts.eval_assistant
+    .venv/bin/python -m scripts.eval_assistant             # the 30 tuning questions
+    .venv/bin/python -m scripts.eval_assistant --holdout   # held-out set: totals only
 """
 
 import asyncio
@@ -47,8 +48,8 @@ def correct(expected: str | None, result: Answer) -> bool:
     return result.known and expected.lower() in result.answer.lower()
 
 
-def report(rows: list[dict[str, Any]]) -> None:
-    for i, r in enumerate(rows, start=1):
+def report(rows: list[dict[str, Any]], details: bool = True) -> None:
+    for i, r in enumerate(rows if details else [], start=1):
         mark = "ok  " if r["ok"] else "MISS"
         print(f"{i:2} {mark} {r['q'][:55]:55} -> {r['answer'][:70]}")
 
@@ -58,9 +59,7 @@ def report(rows: list[dict[str, Any]]) -> None:
 
     known = [r for r in rows if r["expected"] is not None]
     unknown = [r for r in rows if r["expected"] is None]
-    print(f"\nAll 30 ................ {score(rows)}")
-    print(f"Dev (1-15, tuned on) .. {score(rows[:15])}")
-    print(f"Test (16-30) .......... {score(rows[15:])}")
+    print(f"\nAll {len(rows)} ................ {score(rows)}")
     print(f"Answerable ............ {score(known)}")
     print(f"'I don't know' ........ {score(unknown)}")
     wrong_idk = sum(1 for r in known if not r["known"])
@@ -72,7 +71,9 @@ async def main() -> None:
     settings = get_settings()
     if not is_local(settings.supabase_url):
         sys.exit("Refusing to run: this eval writes demo data and must use local Supabase.")
-    questions = json.loads((FIXTURES / "eval_questions.json").read_text())["questions"]
+    holdout = "--holdout" in sys.argv
+    name = "eval_holdout.json" if holdout else "eval_questions.json"
+    questions = json.loads((FIXTURES / name).read_text())["questions"]
     async with httpx.AsyncClient(timeout=30) as client:
         supabase = Supabase(settings, client)
         await load_demo_documents(supabase)
@@ -91,7 +92,7 @@ async def main() -> None:
                     "ok": correct(item["expected"], result),
                 }
             )
-    report(rows)
+    report(rows, details=not holdout)  # held-out misses stay hidden so they can't steer tuning
 
 
 if __name__ == "__main__":
