@@ -53,7 +53,7 @@ prototype/           Streamlit prototype. DO NOT CHANGE. Reuse its logic by port
   `.venv/bin/ruff format --check .`, `.venv/bin/pytest`
 - DB: `supabase start`, `supabase db reset`, then
   `psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -f supabase/tests/rls_isolation.sql`
-  (also `job_queue.sql`, `review_queue.sql`, `notes_sharing.sql` and `job_lock_concurrency.sh` in `supabase/tests/`)
+  (also `job_queue.sql`, `review_queue.sql`, `notes_sharing.sql`, `announcements.sql` and `job_lock_concurrency.sh` in `supabase/tests/`)
 
 ## Allowed dependencies (install without asking)
 - **Web runtime:** next, react, react-dom, tailwindcss, shadcn/ui (and the packages its CLI adds:

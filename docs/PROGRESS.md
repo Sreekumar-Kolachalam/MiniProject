@@ -20,7 +20,7 @@ Last updated: 2026-11-29.
 | 2.4 | Dashboard, heatmap and plan UI | done (needs you for the classmate test) | Login → plan took 93 s in Claude Code's own browser run. A real classmate test (< 3 min, no help) needs a person. |
 | 2.5 | MVP launch to one class | done (needs you for the launch) | App side ready: analytics (off until a key is set), privacy draft, account deletion, feedback, launch checklist. Real launch = your steps in docs/launch.md. |
 | 3.1 | Notes sharing | done | Notes appear under topics and can be voted on (checked in the browser with two students). |
-| 3.2 | Announcements and verification | todo | |
+| 3.2 | Announcements and verification | done | A deadline confirmed by 3 students shows on everyone's plan (checked live). Reps are made by an admin (decision 0011). |
 | 3.3 | Notifications | todo | |
 | 3.4 | Answer-format guides and search | todo | |
 | 4.1 | Security and privacy hardening | todo | |
@@ -463,3 +463,28 @@ Last updated: 2026-11-29.
 - Topic list in the notes page is long (62 topics); a search box would help.
 
 **In simple words:** Students can now share their own notes for a topic. Others see them under that topic, best-voted first, with the contributor's name and reputation, and can vote each note up or down once. A contributor gains 2 reputation points per upvote. Anyone can report a note (for example a textbook scan); if an admin agrees, it is taken down and the uploader loses a point. The same file is only ever stored once, and the text is pulled out so search can use it later.
+
+### 3.2 Announcements and verification
+**Plan**
+1. Migration: `announcements.source` limited to class / notice_board / group_message / other; a post by a rep or faculty of that college is `official` straight away (trigger); bans (`profiles.banned_at`, admin `set_ban()`), banned users can't post, confirm, vote or report; admins can delete announcements; admin-only `moderation_queue()` (open reports with what was reported and how many times).
+2. Keep the existing state machine: unverified → confirmed after 3 distinct students (not the author) → official via `mark_announcement_official()` (rep/faculty of the college or admin). No direct state updates.
+3. AI service `POST /announcements/prepare`: reads the deadline from the title + body with dateparser (day-month-year order, future dates, India time) and lists similar recent posts in the same college (rapidfuzz) so students don't post duplicates.
+4. Web: `/announcements` feed for the student's college (filter by subject, state badges, confirm button), a post form (find the deadline, edit it, see possible duplicates), "Deadlines" on the plan page (confirmed/official ones for your subjects; unverified ones shown as "unconfirmed"), `/admin/moderation` (reports: take down / reject, remove announcement, ban user).
+5. Tests: SQL state machine + rep auto-official + bans + moderation; AI date parsing (DMY, words like "tomorrow", none) and duplicates; web components.
+
+**Built**
+- Migration `…000009_announcements.sql`: sources (class / notice board / group message / other); reps/faculty posts are official at once (trigger, allowed by the insert rule); bans (`banned_at`, admin `set_ban()`; banned users can read but not post, confirm, vote or report); admins can delete announcements; admin `moderation_queue()` groups open reports per item; `resolve_flag()` now resolves all reports about an item together and removes a reported announcement (author −1).
+- AI service `POST /announcements/prepare`: deadline from title + body in day-month-year order (numeric dates like 12/12 first, then words like "tomorrow 5 pm" or "3rd December"; no time = 11:59 pm; never in the past; "May I…" isn't a date), and likely duplicates in the student's college (rapidfuzz ≥ 80, or ≥ 50 when the deadline day matches).
+- Web: `/announcements` (post form: check → see the parsed deadline, edit it, see possible duplicates → post; feed with Unconfirmed / Confirmed / Official badges, "I can confirm this" with x/3, report; filter by subject), "Deadlines" box on the plan page (confirmed/official count; unverified shown as unconfirmed; shown even before a plan exists), `/admin/moderation` (take down / reject / ban / unban), "Announcements" on the dashboard.
+- Tests: SQL `announcements.sql` (16 checks), AI 197 (+15: date parsing cases, no-date cases, duplicates incl. same-day rewording, endpoint), web 122 (+15).
+
+**Checks**
+- ✅ A deadline confirmed by 3 students shows on everyone's plan: on local Supabase, Anil posted "IA-2 for BCS501 on 12/12" (deadline read as 12 Dec 11:59 pm); after Bhavya and Chetan it was still unverified, Anil couldn't confirm his own post (403) or set the state himself (403), Divya's confirmation made it confirmed; then Esha, who never touched it, saw it under "Deadlines" on her plan.
+- ✅ A reworded repost ("BCS501 IA 2 on 12th Dec") is flagged as a likely duplicate of the confirmed post.
+
+**Weak**
+- "Only confirmed/official deadlines update exams or plans": they appear on the plan page, but they don't change `exams` or move tasks automatically (a student still sets the exam date in setup). A next step could offer "Use this as my exam date?".
+- 3 confirmations is easy to game with friends; reputation-weighted confirmation would be stronger.
+- No in-app way to request rep status yet (an admin sets the role).
+
+**In simple words:** Students can share deadlines like "IA-2 on 12/12". The app reads the date (in Indian day/month order) and asks the poster to check it, and warns if the same thing was already posted. A post starts as "unconfirmed"; when 3 different classmates confirm it, or a class rep posts or approves it, it becomes trusted and shows on everyone's plan. Fake or wrong posts can be reported; admins can remove them and ban repeat offenders.

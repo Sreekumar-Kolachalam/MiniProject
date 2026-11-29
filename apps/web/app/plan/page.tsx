@@ -4,9 +4,11 @@ import { Suspense } from "react";
 
 import { FeedbackButton } from "@/components/feedback/feedback-button";
 import { buttonVariants } from "@/components/ui/button";
+import { loadAnnouncements } from "@/lib/announcements-server";
 import { todayIST, type PlanTask } from "@/lib/plan";
 import { createClient } from "@/lib/supabase/server";
 
+import { Deadlines } from "./deadlines";
 import { PlanView } from "./plan-view";
 
 export const metadata = { title: "My plan · StudyPilot" };
@@ -48,14 +50,19 @@ async function PlanContent() {
     .order("generated_at", { ascending: false });
   if (error) return <p role="alert" className="text-sm text-destructive">Could not load your plan. Refresh to try again.</p>;
 
+  const { data: claims } = await supabase.auth.getClaims();
+  const announcements = (await loadAnnouncements(supabase, claims?.claims?.sub ?? "")) ?? [];
   const latest = new Map<string, NonNullable<typeof plans>[number]>();
   for (const p of plans ?? []) if (!latest.has(p.subject_id)) latest.set(p.subject_id, p);
   if (latest.size === 0) {
     return (
-      <div className="flex flex-col items-start gap-3 rounded-lg border p-4 text-sm">
-        <p>You don&apos;t have a plan yet. Open a subject and press &ldquo;Make my study plan&rdquo;.</p>
-        <Link href="/dashboard" className={buttonVariants()}>Choose a subject</Link>
-      </div>
+      <>
+        <Deadlines items={announcements} />
+        <div className="flex flex-col items-start gap-3 rounded-lg border p-4 text-sm">
+          <p>You don&apos;t have a plan yet. Open a subject and press &ldquo;Make my study plan&rdquo;.</p>
+          <Link href="/dashboard" className={buttonVariants()}>Choose a subject</Link>
+        </div>
+      </>
     );
   }
 
@@ -80,8 +87,9 @@ async function PlanContent() {
   });
   const notes = [...latest.values()].flatMap((p) => (p.basis as { notes?: string[] } | null)?.notes ?? []);
 
-  const { data: claims } = await supabase.auth.getClaims();
   return (
+    <>
+    <Deadlines items={announcements} />
     <PlanView
       tasks={tasks}
       today={todayIST()}
@@ -89,5 +97,6 @@ async function PlanContent() {
       notes={[...new Set(notes)]}
       userId={claims?.claims?.sub ?? ""}
     />
+    </>
   );
 }

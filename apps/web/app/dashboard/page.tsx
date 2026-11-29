@@ -58,6 +58,9 @@ async function DashboardContent() {
           <Link href="/plan" className={buttonVariants({ variant: "outline", size: "sm" })}>
             My plan
           </Link>
+          <Link href="/announcements" className={buttonVariants({ variant: "outline", size: "sm" })}>
+            Announcements
+          </Link>
         <form action="/auth/signout" method="post">
           <Button type="submit" variant="ghost" size="sm">
             Log out

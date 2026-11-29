@@ -194,3 +194,18 @@ export function registerNote(
 ): Promise<z.infer<typeof registeredNoteSchema>> {
   return aiRequest("/notes", accessToken, registeredNoteSchema, { method: "POST", body: JSON.stringify(body) }, fetchImpl);
 }
+
+const preparedSchema = z.object({
+  deadline: z.string().nullable(),
+  matched: z.string().nullable(),
+  duplicates: z.array(z.object({ id: z.string(), title: z.string(), state: z.string(), similarity: z.number() })),
+});
+export type PreparedAnnouncement = z.infer<typeof preparedSchema>;
+
+export function prepareAnnouncement(
+  accessToken: string,
+  body: { title: string; body: string; subject_id?: string },
+  fetchImpl: typeof fetch = fetch,
+): Promise<PreparedAnnouncement> {
+  return aiRequest("/announcements/prepare", accessToken, preparedSchema, { method: "POST", body: JSON.stringify(body) }, fetchImpl);
+}

@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from .account import router as account_router
+from .announcements import router as announcements_router
 from .auth import CurrentUser, current_user, get_supabase
 from .config import get_settings
 from .notes import router as notes_router
@@ -44,6 +45,7 @@ def create_app(allowed_origins: list[str]) -> FastAPI:
     app.include_router(plans_router)
     app.include_router(account_router)
     app.include_router(notes_router)
+    app.include_router(announcements_router)
     return app
 
 
