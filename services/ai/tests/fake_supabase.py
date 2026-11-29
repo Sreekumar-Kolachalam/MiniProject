@@ -30,6 +30,8 @@ class FakeSupabase:
     analyses: dict[str, dict[str, Any]] = field(default_factory=dict)  # subject_id -> result
     deleted_users: list[str] = field(default_factory=list)
     my_private_papers: list[dict[str, Any]] = field(default_factory=list)
+    topics: dict[str, str] = field(default_factory=dict)  # topic_id -> subject_id
+    notes: dict[str, dict[str, Any]] = field(default_factory=dict)
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path
@@ -47,10 +49,10 @@ class FakeSupabase:
                 return httpx.Response(200, json={"id": USER_ID, "email": "a@studypilot.test"})
             return httpx.Response(401)
 
-        if path.startswith("/storage/v1/object/papers/"):
+        if path.startswith("/storage/v1/object/"):
             if not is_service:
                 return httpx.Response(403)
-            key = path.removeprefix("/storage/v1/object/papers/")
+            key = path.removeprefix("/storage/v1/object/").split("/", 1)[1]
             if request.method == "DELETE":
                 self.deleted.append(key)
                 self.objects.pop(key, None)
@@ -109,6 +111,11 @@ class FakeSupabase:
             return [row] if row and visible else []
         if table == "syllabus_units" and is_service:
             return self.syllabus
+        if table == "syllabus_topics":
+            subject = self.topics.get(wanted)
+            return [{"unit_id": "unit-x", "unit": {"subject_id": subject}}] if subject else []
+        if table == "notes" and is_service:
+            return [self.notes[wanted]] if wanted in self.notes else []
         if table == "jobs" and is_service:
             target = request.url.params.get("target_id", "").removeprefix("eq.")
             return [j for j in self.jobs if j["target_id"] == target][:1]
@@ -143,6 +150,20 @@ class FakeSupabase:
             return httpx.Response(
                 200, json=[{"paper_id": paper_id, "status": "queued", "duplicate": False}]
             )
+        if name == "register_note":
+            existing = next(
+                (n for n in self.notes.values() if n["file_hash"] == params["p_file_hash"]), None
+            )
+            if existing:
+                return httpx.Response(200, json=[{"note_id": existing["id"], "duplicate": True}])
+            note_id = f"00000000-0000-0000-0000-{len(self.notes) + 1:012d}"
+            self.notes[note_id] = {
+                "id": note_id,
+                "title": params["p_title"],
+                "file_path": params["p_file_path"],
+                "file_hash": params["p_file_hash"],
+            }
+            return httpx.Response(200, json=[{"note_id": note_id, "duplicate": False}])
         if name == "claim_job":
             return httpx.Response(200, json=[self.claimable.pop(0)] if self.claimable else [])
         if name == "enqueue_job":

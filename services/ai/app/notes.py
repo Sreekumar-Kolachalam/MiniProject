@@ -1,0 +1,133 @@
+"""POST /notes registers an uploaded note; the ingest_note job extracts its text."""
+
+from typing import Annotated, Any
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+
+from .auth import CurrentUser, current_user, get_supabase
+from .files import MAX_UPLOAD_BYTES, parse_upload_path
+from .ingest.extract import ExtractError, extract_pdf
+from .ingest.ocr import OcrUnavailable, ocr_file
+from .ingest.pipeline import vector_literal
+from .papers import check_file
+from .supabase import Supabase
+from .tagging.embedder import default_embedder
+
+router = APIRouter(prefix="/notes", tags=["notes"])
+NOTES_BUCKET = "notes"
+MAX_TEXT = 20000
+
+
+class RegisterNote(BaseModel):
+    subject_id: UUID
+    topic_id: UUID | None = None
+    title: str = Field(min_length=3, max_length=120)
+    share: bool = True
+    file_path: str
+
+
+class RegisteredNote(BaseModel):
+    note_id: UUID
+    duplicate: bool
+
+
+async def _topic_unit(supabase: Supabase, token: str, topic_id: UUID, subject_id: UUID) -> str:
+    """The topic's unit, after checking the topic belongs to this subject."""
+    rows = await supabase.select_as_user(
+        token,
+        "syllabus_topics",
+        {"id": f"eq.{topic_id}", "select": "unit_id,unit:syllabus_units(subject_id)"},
+    )
+    if not rows or rows[0]["unit"]["subject_id"] != str(subject_id):
+        raise HTTPException(status_code=400, detail="That topic is not part of this subject")
+    return rows[0]["unit_id"]
+
+
+@router.post("", status_code=201)
+async def register_note(
+    body: RegisterNote,
+    user: Annotated[CurrentUser, Depends(current_user)],
+    supabase: Annotated[Supabase, Depends(get_supabase)],
+) -> RegisteredNote:
+    path = parse_upload_path(body.file_path)
+    if path is None or path.subject_id != str(body.subject_id):
+        raise HTTPException(
+            status_code=400, detail="file_path must be '<subject_id>/<sha256>.<ext>'"
+        )
+    subjects = await supabase.select_as_user(
+        user.access_token, "subjects", {"id": f"eq.{body.subject_id}", "select": "id"}
+    )
+    if not subjects:
+        raise HTTPException(status_code=404, detail="Subject not found")
+    unit_id = (
+        await _topic_unit(supabase, user.access_token, body.topic_id, body.subject_id)
+        if body.topic_id
+        else None
+    )
+    data = await supabase.download(body.file_path, MAX_UPLOAD_BYTES, NOTES_BUCKET)
+    if data is None:
+        raise HTTPException(status_code=400, detail="Upload not found. Upload the file first.")
+    problem = check_file(data, path.ext, path.file_hash)
+    if problem:
+        await supabase.delete_object(body.file_path, NOTES_BUCKET)
+        raise HTTPException(status_code=problem[0], detail=problem[1])
+    rows = await supabase.rpc_rows(
+        "register_note",
+        {
+            "p_uploader": user.id,
+            "p_subject_id": str(body.subject_id),
+            "p_unit_id": unit_id,
+            "p_topic_id": str(body.topic_id) if body.topic_id else None,
+            "p_title": body.title.strip(),
+            "p_file_path": body.file_path,
+            "p_file_hash": path.file_hash,
+            "p_visibility": "shared" if body.share else "private",
+        },
+    )
+    return RegisteredNote(**rows[0])
+
+
+def note_text(data: bytes, kind: str) -> str:
+    """Searchable text: typed PDF text, else OCR if readable, else empty."""
+    if kind == "pdf":
+        try:
+            extracted = extract_pdf(data)
+        except ExtractError:
+            return ""
+        if not extracted.looks_scanned:
+            return extracted.text[:MAX_TEXT]
+    try:
+        ocr = ocr_file(data, kind)
+    except OcrUnavailable:
+        return ""
+    return ocr.text[:MAX_TEXT] if ocr.trusted else ""
+
+
+async def ingest_note(job: dict[str, Any], supabase: Supabase) -> None:
+    note_id = job["target_id"]
+    rows = await supabase.select_as_service(
+        "notes", {"id": f"eq.{note_id}", "select": "id,title,file_path"}
+    )
+    if not rows:
+        raise LookupError(f"note {note_id} not found")
+    note = rows[0]
+    await supabase.update_as_service("notes", {"id": f"eq.{note_id}"}, {"status": "processing"})
+    data = await supabase.download(note["file_path"], MAX_UPLOAD_BYTES, NOTES_BUCKET)
+    if data is None:
+        raise LookupError(f"file {note['file_path']} not found")
+    text = note_text(data, note["file_path"].rsplit(".", 1)[-1])
+    values: dict[str, Any] = {"content_text": text or None, "status": "done"}
+    embedder = default_embedder()
+    if embedder:
+        values["embedding"] = vector_literal(
+            embedder.encode([f"{note['title']}. {text[:2000]}"])[0]
+        )
+    await supabase.update_as_service("notes", {"id": f"eq.{note_id}"}, values)
+
+
+async def ingest_note_gave_up(job: dict[str, Any], error: str, supabase: Supabase) -> None:
+    await supabase.update_as_service(
+        "notes", {"id": f"eq.{job['target_id']}"}, {"status": "failed"}
+    )

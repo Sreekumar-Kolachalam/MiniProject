@@ -184,3 +184,13 @@ export async function deleteAccount(accessToken: string, fetchImpl: typeof fetch
   });
   if (!response.ok) throw new AiServiceError(`Account deletion failed (${response.status})`, response.status);
 }
+
+const registeredNoteSchema = z.object({ note_id: z.string(), duplicate: z.boolean() });
+
+export function registerNote(
+  accessToken: string,
+  body: { subject_id: string; topic_id: string; title: string; share: boolean; file_path: string },
+  fetchImpl: typeof fetch = fetch,
+): Promise<z.infer<typeof registeredNoteSchema>> {
+  return aiRequest("/notes", accessToken, registeredNoteSchema, { method: "POST", body: JSON.stringify(body) }, fetchImpl);
+}

@@ -1,0 +1,110 @@
+import asyncio
+from collections.abc import Callable
+from pathlib import Path
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+
+from app.config import Settings
+from app.files import sha256_hex
+from app.notes import ingest_note, note_text
+from app.supabase import Supabase
+from tests.fake_supabase import GOOD_TOKEN, SUBJECT_ID, FakeSupabase
+
+AUTH = {"Authorization": f"Bearer {GOOD_TOKEN}"}
+TOPIC = "33333333-3333-3333-3333-333333333333"
+REAL_PDF = (
+    Path(__file__).resolve().parents[3] / "prototype" / "papers" / "BCS501-dec-2024-jan-2025.pdf"
+)
+
+
+@pytest.fixture
+def fake() -> FakeSupabase:
+    return FakeSupabase(topics={TOPIC: SUBJECT_ID})
+
+
+def upload(fake: FakeSupabase, data: bytes = b"%PDF-1.4 my notes") -> str:
+    path = f"{SUBJECT_ID}/{sha256_hex(data)}.pdf"
+    fake.objects[path] = data
+    return path
+
+
+def body(path: str, **extra) -> dict:
+    return {
+        "subject_id": SUBJECT_ID,
+        "topic_id": TOPIC,
+        "title": "COCOMO summary",
+        "file_path": path,
+        **extra,
+    }
+
+
+def test_register_needs_a_token(make_client: Callable[..., TestClient], fake: FakeSupabase):
+    assert make_client(fake).post("/notes", json=body(upload(fake))).status_code == 401
+
+
+def test_a_note_is_registered_with_its_topic_and_unit(make_client, fake):
+    response = make_client(fake).post("/notes", json=body(upload(fake), share=False), headers=AUTH)
+    assert response.status_code == 201 and response.json()["duplicate"] is False
+    params = dict(fake.rpc_calls)["register_note"]
+    assert (params["p_topic_id"], params["p_unit_id"], params["p_visibility"]) == (
+        TOPIC,
+        "unit-x",
+        "private",
+    )
+
+
+def test_the_same_file_twice_is_one_note(make_client, fake):
+    client, path = make_client(fake), upload(fake)
+    first = client.post("/notes", json=body(path), headers=AUTH).json()
+    second = client.post("/notes", json=body(path), headers=AUTH).json()
+    assert second == {"note_id": first["note_id"], "duplicate": True}
+
+
+def test_a_topic_from_another_subject_is_refused(make_client, fake):
+    other = "44444444-4444-4444-4444-444444444444"
+    fake.topics[other] = "some-other-subject"
+    response = make_client(fake).post(
+        "/notes", json=body(upload(fake), topic_id=other), headers=AUTH
+    )
+    assert response.status_code == 400
+
+
+def test_a_renamed_non_pdf_is_rejected_and_deleted(make_client, fake):
+    path = upload(fake, b"MZ not a pdf at all")
+    assert make_client(fake).post("/notes", json=body(path), headers=AUTH).status_code == 415
+    assert fake.deleted == [path]
+
+
+@pytest.mark.parametrize("title", ["", "ab", "x" * 121])
+def test_title_length_is_checked(make_client, fake, title: str):
+    assert (
+        make_client(fake)
+        .post("/notes", json=body(upload(fake), title=title), headers=AUTH)
+        .status_code
+        == 422
+    )
+
+
+def test_typed_pdf_text_is_extracted():
+    assert "waterfall" in note_text(REAL_PDF.read_bytes(), "pdf").lower()
+
+
+def test_ingest_note_saves_text_and_marks_done(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr("app.notes.default_embedder", lambda: None)
+    fake = FakeSupabase()
+    path = upload(fake, REAL_PDF.read_bytes())
+    fake.notes["n1"] = {"id": "n1", "title": "Paper as notes", "file_path": path, "file_hash": "h"}
+
+    async def go():
+        settings = Settings(
+            supabase_url="http://x", supabase_anon_key="a", supabase_service_role_key="service-key"
+        )
+        async with httpx.AsyncClient(transport=httpx.MockTransport(fake)) as client:
+            await ingest_note({"target_id": "n1"}, Supabase(settings, client))
+
+    asyncio.run(go())
+    final = [values for table, _, values in fake.patches if table == "notes"][-1]
+    assert final["status"] == "done"
+    assert "waterfall" in final["content_text"].lower()

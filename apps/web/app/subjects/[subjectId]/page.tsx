@@ -70,6 +70,12 @@ async function SubjectContent({ params }: { params: Promise<{ subjectId: string 
             Make my study plan
           </Link>
           <Link
+            href={`/subjects/${subject.id}/notes`}
+            className={buttonVariants({ size: "lg", variant: "outline" })}
+          >
+            Notes
+          </Link>
+          <Link
             href={`/subjects/${subject.id}/upload`}
             className={buttonVariants({ size: "lg", variant: "outline" })}
           >

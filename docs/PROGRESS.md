@@ -19,7 +19,7 @@ Last updated: 2026-11-29.
 | 2.3 | Study-plan generator | done | Plans respect the hours budget; replanning after a missed day works (local Supabase). Minutes per topic: decision 0009. |
 | 2.4 | Dashboard, heatmap and plan UI | done (needs you for the classmate test) | Login → plan took 93 s in Claude Code's own browser run. A real classmate test (< 3 min, no help) needs a person. |
 | 2.5 | MVP launch to one class | done (needs you for the launch) | App side ready: analytics (off until a key is set), privacy draft, account deletion, feedback, launch checklist. Real launch = your steps in docs/launch.md. |
-| 3.1 | Notes sharing | todo | |
+| 3.1 | Notes sharing | done | Notes appear under topics and can be voted on (checked in the browser with two students). |
 | 3.2 | Announcements and verification | todo | |
 | 3.3 | Notifications | todo | |
 | 3.4 | Answer-format guides and search | todo | |
@@ -438,3 +438,28 @@ Last updated: 2026-11-29.
 **How to try it locally:** start Supabase, the AI service, the worker and the web app (README), load the sample papers (`.venv/bin/python -m scripts.load_sample_papers` in `services/ai`), log in at http://localhost:3000 with any email (link in Mailpit at http://127.0.0.1:54324), pick VTU / Demo Institute / CSE / Sem 5, open BCS501 → "Make my study plan".
 
 **What's weak:** nothing is deployed yet; no real students yet; 62 topics overflow short plans (long "notes" list); no rate limits; trends come from only 5 papers.
+
+### 3.1 Notes sharing
+**Plan**
+1. Migration: `notes` gets `topic_id`, `file_hash` (unique, dedupe), `content_text`, `status`; private `notes` storage bucket (PDF/JPG/PNG, 15 MB). Students read a note's file only if they can read the note (storage policy follows notes RLS). Notes are registered by the AI service (like papers), so students can't insert rows directly.
+2. Votes: one per user per note (existing unique key), +1/−1, no voting on your own note. A trigger keeps `notes.upvotes` = net score and gives the uploader +2 reputation per upvote (taken back if the vote is removed or flipped).
+3. Reports use `flags` (+ `status` open/valid/rejected). Admin-only `resolve_flag()`: a valid report costs the uploader 1 reputation point and makes the note private (taken down).
+4. `list_topic_notes(topic)`: notes for a topic sorted by score, with the contributor's name and reputation, applying the same visibility rule (own, or shared in your university).
+5. AI service: `POST /notes` (type/size/hash check, dedupe, register, enqueue `ingest_note`); job extracts text (typed PDF or OCR) and stores an embedding for search.
+6. Web: `/subjects/[id]/notes`: pick a topic, list notes by votes with contributor + reputation, up/down vote, report, open file; upload with title, unit, topic, visibility and a copyright notice to tick.
+
+**Built**
+- Migration `…000008_notes_sharing.sql`: notes get topic, file hash (dedupe), extracted text, status; private `notes` bucket (file readable only if the note is); students can't insert notes directly (only via the upload service); `register_note()` (dedupe + `ingest_note` job); vote trigger keeps the note's net score and gives the uploader +2 reputation per upvote (undone on removal/flip), no voting on your own note, votes only on notes you can see; `flags.status` + admin-only `resolve_flag()` (valid report → note taken down to private, uploader −1 reputation); `list_topic_notes()` (best first, contributor name + reputation, visibility rule applied).
+- AI service: `POST /notes` (topic must belong to the subject, unit filled from the topic, type/size/hash checks, dedupe) and the `ingest_note` job (typed-PDF text or OCR, optional embedding for search).
+- Web `/subjects/[id]/notes`: topic picker, notes by votes with contributor + reputation, ▲/▼ votes (click again to remove, rollback on failure), report with reasons, open file via a 5-minute signed link, upload form with a required copyright confirmation; "Notes" button on the subject page.
+- Tests: SQL `notes_sharing.sql` (19 checks), AI 182 (+10), web 107 (+14).
+
+**Checks**
+- ✅ Notes appear under topics and can be voted on: student A (script, real upload + worker) shared "COCOMO II cheat sheet" on Empirical Estimation Models (text extracted: 3,380 chars); student B (browser) saw it with "Asha · reputation 0", upvoted; after reload: score 1, Asha's reputation 2 (database agrees).
+
+**Weak**
+- No admin page for reports yet: admins resolve with `select resolve_flag(...)` in SQL (the moderation page comes with announcements in 3.2).
+- Reputation can't drop below what downvotes imply (only upvotes and valid reports change it, as the guide says).
+- Topic list in the notes page is long (62 topics); a search box would help.
+
+**In simple words:** Students can now share their own notes for a topic. Others see them under that topic, best-voted first, with the contributor's name and reputation, and can vote each note up or down once. A contributor gains 2 reputation points per upvote. Anyone can report a note (for example a textbook scan); if an admin agrees, it is taken down and the uploader loses a point. The same file is only ever stored once, and the text is pulled out so search can use it later.

@@ -163,9 +163,11 @@ class Supabase:
         response = await self._rpc(function, params)
         return response.json() if response.content else None
 
-    async def download(self, path: str, max_bytes: int) -> bytes | None:
-        """Download papers/<path>. None if missing. Stops reading after max_bytes + 1."""
-        url = f"{self._url}/storage/v1/object/{PAPERS_BUCKET}/{path}"
+    async def download(
+        self, path: str, max_bytes: int, bucket: str = PAPERS_BUCKET
+    ) -> bytes | None:
+        """Download <bucket>/<path>. None if missing. Stops reading after max_bytes + 1."""
+        url = f"{self._url}/storage/v1/object/{bucket}/{path}"
         async with self._client.stream("GET", url, headers=self._service_headers()) as response:
             if response.status_code in (400, 404):
                 return None
@@ -184,9 +186,9 @@ class Supabase:
         )
         self._check(response, "delete user")
 
-    async def delete_object(self, path: str) -> None:
+    async def delete_object(self, path: str, bucket: str = PAPERS_BUCKET) -> None:
         response = await self._client.delete(
-            f"{self._url}/storage/v1/object/{PAPERS_BUCKET}/{path}", headers=self._service_headers()
+            f"{self._url}/storage/v1/object/{bucket}/{path}", headers=self._service_headers()
         )
         if response.status_code not in (200, 204, 400, 404):
             self._check(response, "delete")

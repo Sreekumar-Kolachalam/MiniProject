@@ -65,7 +65,7 @@ async def register_paper(
     data = await supabase.download(body.file_path, MAX_UPLOAD_BYTES)
     if data is None:
         raise _bad(400, "Upload not found. Upload the file first.")
-    problem = _check_file(data, path.ext, path.file_hash)
+    problem = check_file(data, path.ext, path.file_hash)
     if problem:
         await supabase.delete_object(body.file_path)
         raise _bad(*problem)
@@ -85,7 +85,7 @@ async def register_paper(
     return Registered(**rows[0])
 
 
-def _check_file(data: bytes, ext: str, expected_hash: str) -> tuple[int, str] | None:
+def check_file(data: bytes, ext: str, expected_hash: str) -> tuple[int, str] | None:
     """(status code, message) if the file is not acceptable, else None."""
     if len(data) > MAX_UPLOAD_BYTES:
         return 413, "File is larger than 15 MB"
