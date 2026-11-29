@@ -15,7 +15,7 @@ Last updated: 2026-11-29.
 | 1.3 | Topic tagging and review queue | done (needs you for unseen accuracy) | Built and working; admin fix verified in the browser. Unseen-paper accuracy can't be measured until you add 2 unseen papers. |
 | 1.4 | OCR for scanned papers | done (needs you for real scans) | Simulated: 3/5 clear scans parsed perfectly (103/109 questions right), 5/5 blurry photos rejected with a helpful message. Real scans not tested yet. |
 | 2.1 | Topic-level analysis | done | BCS501 (5 papers): every paper totals 100; top topics and 17 repeated questions found. |
-| 2.2 | Shared-pool fallback | todo | |
+| 2.2 | Shared-pool fallback | done | A brand-new student sees the BCS501 analysis with "Based on 5 papers from VTU (2024–2026)"; private papers are never used. |
 | 2.3 | Study-plan generator | todo | |
 | 2.4 | Dashboard, heatmap and plan UI | todo | |
 | 2.5 | MVP launch to one class | todo | |
@@ -315,3 +315,30 @@ Last updated: 2026-11-29.
 - Old-scheme weighting needs `papers.scheme_year`, which nothing sets yet (the upload form could ask later).
 
 **In simple words:** For each subject we now count which topics come up, how many marks they carry per paper, which exact questions keep repeating across years, and whether a topic is asked more or less lately. Because VTU lets you answer only one side of each OR choice, we count each OR pair once, so a paper is worth 100 marks, not 200. The result is saved, and it is recalculated automatically whenever a new paper finishes processing.
+
+### 2.2 Shared-pool fallback
+**Plan**
+1. `app/analysis/pool.py` (pure, easy to test): walk the levels (1) your own papers, (2) shared papers from your college, same subject (same code + scheme), (3) same university, (4) other universities' subjects whose syllabus topics overlap ≥ 50% (TF-IDF cosine), marked "approximate", (5) none → syllabus-only. Add levels until there are at least 3 papers.
+2. Privacy rule in one place: another user's paper is only ever used if it is `shared`; your own (uploaded or linked by duplicate upload) can be private. Only `done` papers count.
+3. Load candidates with the service role (uploader's college comes from their profile), then filter with the pure function.
+4. Level 4: other universities' questions are re-tagged against *this* subject's syllabus (keywords + TF-IDF) so the analysis uses your topics.
+5. `GET /subjects/{id}/analysis` becomes per student: returns the analysis plus `pool` (level, paper count, years, approximate flag) and a human basis message, e.g. "Based on 5 papers from VTU (2024–2026)". Uses the cached university-level analysis when that is exactly the student's pool.
+6. Tests for every level, the privacy rule, the message, and the endpoint; then check with a brand-new student on local Supabase.
+
+**Built**
+- `app/analysis/pool.py` (pure): levels own → college → university → approximate (other university, syllabus overlap ≥ 50%) → syllabus-only, widened until 3 papers; one privacy rule (`usable_by`: your own, or shared); human messages.
+- `app/analysis/student.py`: loads candidates with the service role (uploader's college, duplicate-upload links), similar subjects at other universities (TF-IDF overlap of topic names), re-tags borrowed questions against this subject's topics, computes the analysis for the chosen papers; reuses the cached university analysis when the pool is exactly that.
+- `GET /subjects/{id}/analysis` now returns the student's analysis plus `pool` {level, papers, years, approximate, similar_subject, overlap, message}.
+- Tests: AI 139 (+13: every level, duplicate-upload counts as own, privacy for this and other subjects, too-few papers, low overlap ignored, syllabus-only, overlap measure, endpoint wiring/401/404, candidate parsing, re-tagging).
+
+**Checks**
+- ✅ A brand-new student with no uploads sees analysis and a basis message (local Supabase, real AI service, new test account): `pool=university papers=5`, "Based on 5 papers from VTU (2024–2026)", top topics and 15 repeats.
+- ✅ Privacy: after the owner made the 2026 paper private, the same student got "Based on 4 papers from VTU (2024–2025)". No token → 401.
+
+**Weak**
+- "Same college" relies on the uploader's self-declared college (decision 0004).
+- Level 4 (other universities) is tested with unit tests only: there is no second university's data yet.
+- Per-student analyses (own/college/approximate pools) are computed on every request; only the university-wide one is cached.
+- The minimum of 3 papers before widening is a guess (decision 0006 defaults).
+
+**In simple words:** A student who has uploaded nothing still gets an analysis. We first use their own papers, then papers shared by classmates, then by anyone at their university, and as a last resort papers from a similar subject at another university, clearly marked "approximate". Other students' private papers are never used. The page always says what the analysis is based on, like "Based on 5 papers from VTU (2024–2026)".
