@@ -1,0 +1,192 @@
+{
+  "paper": "BCS501-dec-2024-jan-2025.pdf",
+  "source": "prototype/papers/BCS501-dec-2024-jan-2025.pdf",
+  "university": "VTU",
+  "subject": "BCS501",
+  "verified": false,
+  "verified_by": null,
+  "notes": "DRAFT from the prototype parser. Check every question against the PDF, then set verified=true and verified_by.",
+  "main_question_total": 20,
+  "questions": [
+    {
+      "module": 1,
+      "q_no": 1,
+      "part": "a",
+      "marks": 10,
+      "or_group": "Q1/Q2",
+      "is_or_alternative": true,
+      "text": "Explain software process and software engineering practices."
+    },
+    {
+      "module": 1,
+      "q_no": 1,
+      "part": "b",
+      "marks": 10,
+      "or_group": "Q1/Q2",
+      "is_or_alternative": true,
+      "text": "Explain the waterfall model and incremental model, with diagram."
+    },
+    {
+      "module": 1,
+      "q_no": 2,
+      "part": "a",
+      "marks": 10,
+      "or_group": "Q1/Q2",
+      "is_or_alternative": true,
+      "text": "Explain Boehm Spiral process model with a neat diagram. Mention its advantages and disadvantages."
+    },
+    {
+      "module": 1,
+      "q_no": 2,
+      "part": "b",
+      "marks": 10,
+      "or_group": "Q1/Q2",
+      "is_or_alternative": true,
+      "text": "Explain the five activities of a generic process framework for software engineering."
+    },
+    {
+      "module": 2,
+      "q_no": 3,
+      "part": "a",
+      "marks": 10,
+      "or_group": "Q3/Q4",
+      "is_or_alternative": true,
+      "text": "Explain the distinct tasks of requirement engineering."
+    },
+    {
+      "module": 2,
+      "q_no": 3,
+      "part": "b",
+      "marks": 10,
+      "or_group": "Q3/Q4",
+      "is_or_alternative": true,
+      "text": "Illustrate the UML use case diagram for safe home system."
+    },
+    {
+      "module": 2,
+      "q_no": 4,
+      "part": "a",
+      "marks": 10,
+      "or_group": "Q3/Q4",
+      "is_or_alternative": true,
+      "text": "Explain Class-Responsibility-Collaborator(CRC) modeling and data modeling with an example."
+    },
+    {
+      "module": 2,
+      "q_no": 4,
+      "part": "b",
+      "marks": 10,
+      "or_group": "Q3/Q4",
+      "is_or_alternative": true,
+      "text": "Explain the elements of analysis model in requirement modeling."
+    },
+    {
+      "module": 3,
+      "q_no": 5,
+      "part": "a",
+      "marks": 10,
+      "or_group": "Q5/Q6",
+      "is_or_alternative": true,
+      "text": "Explain the principles of agile process development."
+    },
+    {
+      "module": 3,
+      "q_no": 5,
+      "part": "b",
+      "marks": 10,
+      "or_group": "Q5/Q6",
+      "is_or_alternative": true,
+      "text": "Explain the following : i) Adaptive software development ii) SCRUM"
+    },
+    {
+      "module": 3,
+      "q_no": 6,
+      "part": "a",
+      "marks": 10,
+      "or_group": "Q5/Q6",
+      "is_or_alternative": true,
+      "text": "Explain the concepts of extremes programming with a neat diagram."
+    },
+    {
+      "module": 3,
+      "q_no": 6,
+      "part": "b",
+      "marks": 10,
+      "or_group": "Q5/Q6",
+      "is_or_alternative": true,
+      "text": "Explain design modeling principles that guide the respective framework activity."
+    },
+    {
+      "module": 4,
+      "q_no": 7,
+      "part": "a",
+      "marks": 10,
+      "or_group": "Q7/Q8",
+      "is_or_alternative": true,
+      "text": "Illustrate the project management life cycle with a neat diagram."
+    },
+    {
+      "module": 4,
+      "q_no": 7,
+      "part": "b",
+      "marks": 10,
+      "or_group": "Q7/Q8",
+      "is_or_alternative": true,
+      "text": "Explain : i) Different ways of categorizing software projects ii) Smart objectives"
+    },
+    {
+      "module": 4,
+      "q_no": 8,
+      "part": "a",
+      "marks": 10,
+      "or_group": "Q7/Q8",
+      "is_or_alternative": true,
+      "text": "Explain the difference between traditional versus modern project management practices along with the role of management."
+    },
+    {
+      "module": 4,
+      "q_no": 8,
+      "part": "b",
+      "marks": 10,
+      "or_group": "Q7/Q8",
+      "is_or_alternative": true,
+      "text": "Explain software development life cycle (ISO 12207) with a neat diagram."
+    },
+    {
+      "module": 5,
+      "q_no": 9,
+      "part": "a",
+      "marks": 10,
+      "or_group": "Q9/Q10",
+      "is_or_alternative": true,
+      "text": "Explain Quality Management System with principles of BS EN ISO-9001- 2000."
+    },
+    {
+      "module": 5,
+      "q_no": 9,
+      "part": "b",
+      "marks": 10,
+      "or_group": "Q9/Q10",
+      "is_or_alternative": true,
+      "text": "Explain the following : i) McCall model ii) Garvin’s Quality Dimensions."
+    },
+    {
+      "module": 5,
+      "q_no": 10,
+      "part": "a",
+      "marks": 10,
+      "or_group": "Q9/Q10",
+      "is_or_alternative": true,
+      "text": "Describe six generic functions allowed in automated estimation techniques of software projects."
+    },
+    {
+      "module": 5,
+      "q_no": 10,
+      "part": "b",
+      "marks": 10,
+      "or_group": "Q9/Q10",
+      "is_or_alternative": true,
+      "text": "Explain COCOMO II model."
+    }
+  ]
+}

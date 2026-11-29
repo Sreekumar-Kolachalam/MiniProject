@@ -1,0 +1,210 @@
+{
+  "paper": "BCS501-june-july-2025-makeup.pdf",
+  "source": "prototype/papers/BCS501-june-july-2025-makeup.pdf",
+  "university": "VTU",
+  "subject": "BCS501",
+  "verified": false,
+  "verified_by": null,
+  "notes": "DRAFT from the prototype parser. Check every question against the PDF, then set verified=true and verified_by.",
+  "main_question_total": 20,
+  "questions": [
+    {
+      "module": 1,
+      "q_no": 1,
+      "part": "a",
+      "marks": 8,
+      "or_group": "Q1/Q2",
+      "is_or_alternative": true,
+      "text": "Define Software Engineering. Briefly explain the seven broad categories of software application domains."
+    },
+    {
+      "module": 1,
+      "q_no": 1,
+      "part": "b",
+      "marks": 6,
+      "or_group": "Q1/Q2",
+      "is_or_alternative": true,
+      "text": "Define software process. Explain five generic process framework activities."
+    },
+    {
+      "module": 1,
+      "q_no": 1,
+      "part": "c",
+      "marks": 6,
+      "or_group": "Q1/Q2",
+      "is_or_alternative": true,
+      "text": "Explain any six principles that focus on software engineering practice as a whole."
+    },
+    {
+      "module": 1,
+      "q_no": 2,
+      "part": "a",
+      "marks": 10,
+      "or_group": "Q1/Q2",
+      "is_or_alternative": true,
+      "text": "Explain two common evolutionary process model with neat diagrams."
+    },
+    {
+      "module": 1,
+      "q_no": 2,
+      "part": "b",
+      "marks": 10,
+      "or_group": "Q1/Q2",
+      "is_or_alternative": true,
+      "text": "Explain the different phases of the unified process model."
+    },
+    {
+      "module": 2,
+      "q_no": 3,
+      "part": "a",
+      "marks": 10,
+      "or_group": "Q3/Q4",
+      "is_or_alternative": true,
+      "text": "Explain the seven distinct tasks of requirements engineering process."
+    },
+    {
+      "module": 2,
+      "q_no": 3,
+      "part": "b",
+      "marks": 10,
+      "or_group": "Q3/Q4",
+      "is_or_alternative": true,
+      "text": "Develop a use case model for Safe Home system by considering home owner as a primary actor."
+    },
+    {
+      "module": 2,
+      "q_no": 4,
+      "part": "a",
+      "marks": 6,
+      "or_group": "Q3/Q4",
+      "is_or_alternative": true,
+      "text": "Develop an activity diagram for eliciting requirements."
+    },
+    {
+      "module": 2,
+      "q_no": 4,
+      "part": "b",
+      "marks": 10,
+      "or_group": "Q3/Q4",
+      "is_or_alternative": true,
+      "text": "Explain the different requirement modeling approaches."
+    },
+    {
+      "module": 2,
+      "q_no": 4,
+      "part": "c",
+      "marks": 4,
+      "or_group": "Q3/Q4",
+      "is_or_alternative": true,
+      "text": "How does analysis clauses manifest themselves as elements of the solution spaces. Mention its different ways."
+    },
+    {
+      "module": 3,
+      "q_no": 5,
+      "part": "a",
+      "marks": 10,
+      "or_group": "Q5/Q6",
+      "is_or_alternative": true,
+      "text": "Explain the by activities of Xp process with a neat diagram."
+    },
+    {
+      "module": 3,
+      "q_no": 5,
+      "part": "b",
+      "marks": 10,
+      "or_group": "Q5/Q6",
+      "is_or_alternative": true,
+      "text": "Explain the following agile process models. i) Adaptive Software Development (ASD) ii) Scrum."
+    },
+    {
+      "module": 3,
+      "q_no": 6,
+      "part": "a",
+      "marks": 10,
+      "or_group": "Q5/Q6",
+      "is_or_alternative": true,
+      "text": "Explain any five principles i) That guide process ii) That guide practice."
+    },
+    {
+      "module": 3,
+      "q_no": 6,
+      "part": "b",
+      "marks": 10,
+      "or_group": "Q5/Q6",
+      "is_or_alternative": true,
+      "text": "Explain the ten different planning principles."
+    },
+    {
+      "module": 4,
+      "q_no": 7,
+      "part": "a",
+      "marks": 10,
+      "or_group": "Q7/Q8",
+      "is_or_alternative": true,
+      "text": "Explain the sequence of software development activities recommended by ISO12207 with a neat diagram."
+    },
+    {
+      "module": 4,
+      "q_no": 7,
+      "part": "b",
+      "marks": 10,
+      "or_group": "Q7/Q8",
+      "is_or_alternative": true,
+      "text": "Make a list of different activities that management involves. Also explain the principal project management processes along with a list of different activities that management involves."
+    },
+    {
+      "module": 4,
+      "q_no": 8,
+      "part": "a",
+      "marks": 10,
+      "or_group": "Q7/Q8",
+      "is_or_alternative": true,
+      "text": "Explain the traditional versus modern project management practices."
+    },
+    {
+      "module": 4,
+      "q_no": 8,
+      "part": "b",
+      "marks": 10,
+      "or_group": "Q7/Q8",
+      "is_or_alternative": true,
+      "text": "Explain the different aspects of evaluation of individual projects."
+    },
+    {
+      "module": 5,
+      "q_no": 9,
+      "part": "a",
+      "marks": 10,
+      "or_group": "Q9/Q10",
+      "is_or_alternative": true,
+      "text": "Explain the following software quality models. i) Garvin’s quality dimensions ii) McCall’s Model."
+    },
+    {
+      "module": 5,
+      "q_no": 9,
+      "part": "b",
+      "marks": 10,
+      "or_group": "Q9/Q10",
+      "is_or_alternative": true,
+      "text": "Explain the place of software quality step wise frame work in project planning."
+    },
+    {
+      "module": 5,
+      "q_no": 10,
+      "part": "a",
+      "marks": 10,
+      "or_group": "Q9/Q10",
+      "is_or_alternative": true,
+      "text": "Write a short note on : i) Software siting Approaches ii) Problem based estimation."
+    },
+    {
+      "module": 5,
+      "q_no": 10,
+      "part": "b",
+      "marks": 10,
+      "or_group": "Q9/Q10",
+      "is_or_alternative": true,
+      "text": "Write a short note on : i) Dromey’s Model ii) Boehm’s Model."
+    }
+  ]
+}

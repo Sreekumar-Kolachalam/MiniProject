@@ -1,0 +1,255 @@
+{
+  "paper": "BCS501-dec-2025-jan-2026.pdf",
+  "source": "prototype/papers/BCS501-dec-2025-jan-2026.pdf",
+  "university": "VTU",
+  "subject": "BCS501",
+  "verified": false,
+  "verified_by": null,
+  "notes": "DRAFT from the prototype parser. Check every question against the PDF, then set verified=true and verified_by.",
+  "main_question_total": 20,
+  "questions": [
+    {
+      "module": 1,
+      "q_no": 1,
+      "part": "a",
+      "marks": 8,
+      "or_group": "Q1/Q2",
+      "is_or_alternative": true,
+      "text": "Explain the domains of software applications."
+    },
+    {
+      "module": 1,
+      "q_no": 1,
+      "part": "b",
+      "marks": 8,
+      "or_group": "Q1/Q2",
+      "is_or_alternative": true,
+      "text": "Outline the unique nature of WebApps."
+    },
+    {
+      "module": 1,
+      "q_no": 1,
+      "part": "c",
+      "marks": 4,
+      "or_group": "Q1/Q2",
+      "is_or_alternative": true,
+      "text": "Explain various software myths. Discuss."
+    },
+    {
+      "module": 1,
+      "q_no": 2,
+      "part": "a",
+      "marks": 6,
+      "or_group": "Q1/Q2",
+      "is_or_alternative": true,
+      "text": "Explain the activities performed in a software process framework?"
+    },
+    {
+      "module": 1,
+      "q_no": 2,
+      "part": "b",
+      "marks": 8,
+      "or_group": "Q1/Q2",
+      "is_or_alternative": true,
+      "text": "Explain the waterfall model along with its pros and cons."
+    },
+    {
+      "module": 1,
+      "q_no": 2,
+      "part": "c",
+      "marks": 6,
+      "or_group": "Q1/Q2",
+      "is_or_alternative": true,
+      "text": "Explain specialized process models."
+    },
+    {
+      "module": 2,
+      "q_no": 3,
+      "part": "a",
+      "marks": 8,
+      "or_group": "Q3/Q4",
+      "is_or_alternative": true,
+      "text": "Explain how groundwork parameters are established in requirements engineering."
+    },
+    {
+      "module": 2,
+      "q_no": 3,
+      "part": "b",
+      "marks": 6,
+      "or_group": "Q3/Q4",
+      "is_or_alternative": true,
+      "text": "What is the importance of quality function deployment in eliciting requirements?"
+    },
+    {
+      "module": 2,
+      "q_no": 3,
+      "part": "c",
+      "marks": 6,
+      "or_group": "Q3/Q4",
+      "is_or_alternative": true,
+      "text": "How can we validate requirements?"
+    },
+    {
+      "module": 2,
+      "q_no": 4,
+      "part": "a",
+      "marks": 10,
+      "or_group": "Q3/Q4",
+      "is_or_alternative": true,
+      "text": "Explain about scenario based modelling."
+    },
+    {
+      "module": 2,
+      "q_no": 4,
+      "part": "b",
+      "marks": 10,
+      "or_group": "Q3/Q4",
+      "is_or_alternative": true,
+      "text": "Illustrate regarding how can we create a Behavioral Model."
+    },
+    {
+      "module": 3,
+      "q_no": 5,
+      "part": "a",
+      "marks": 10,
+      "or_group": "Q5/Q6",
+      "is_or_alternative": true,
+      "text": "Explain Agility along with the principles of Agility."
+    },
+    {
+      "module": 3,
+      "q_no": 5,
+      "part": "b",
+      "marks": 6,
+      "or_group": "Q5/Q6",
+      "is_or_alternative": true,
+      "text": "Explain the Extreme Programming Process."
+    },
+    {
+      "module": 3,
+      "q_no": 5,
+      "part": "c",
+      "marks": 4,
+      "or_group": "Q5/Q6",
+      "is_or_alternative": true,
+      "text": "Explain about the critics of XP."
+    },
+    {
+      "module": 3,
+      "q_no": 6,
+      "part": "a",
+      "marks": 8,
+      "or_group": "Q5/Q6",
+      "is_or_alternative": true,
+      "text": "Explain the scrum flow process."
+    },
+    {
+      "module": 3,
+      "q_no": 6,
+      "part": "b",
+      "marks": 8,
+      "or_group": "Q5/Q6",
+      "is_or_alternative": true,
+      "text": "Explain the communication principles guiding framework activity."
+    },
+    {
+      "module": 3,
+      "q_no": 6,
+      "part": "c",
+      "marks": 4,
+      "or_group": "Q5/Q6",
+      "is_or_alternative": true,
+      "text": "How can we validate and test principles in coding."
+    },
+    {
+      "module": 4,
+      "q_no": 7,
+      "part": "a",
+      "marks": 6,
+      "or_group": "Q7/Q8",
+      "is_or_alternative": true,
+      "text": "Define Project. Show the contrast of software projects with other types of projects."
+    },
+    {
+      "module": 4,
+      "q_no": 7,
+      "part": "b",
+      "marks": 10,
+      "or_group": "Q7/Q8",
+      "is_or_alternative": true,
+      "text": "Explain the ISO 12207 software development life cycle with a neat diagram."
+    },
+    {
+      "module": 4,
+      "q_no": 7,
+      "part": "c",
+      "marks": 4,
+      "or_group": "Q7/Q8",
+      "is_or_alternative": true,
+      "text": "What are outsourced projects?"
+    },
+    {
+      "module": 4,
+      "q_no": 8,
+      "part": "a",
+      "marks": 10,
+      "or_group": "Q7/Q8",
+      "is_or_alternative": true,
+      "text": "Illustrate the cost benefit evaluation techniques."
+    },
+    {
+      "module": 4,
+      "q_no": 8,
+      "part": "b",
+      "marks": 10,
+      "or_group": "Q7/Q8",
+      "is_or_alternative": true,
+      "text": "Illustrate the concept of Risk evaluation."
+    },
+    {
+      "module": 5,
+      "q_no": 9,
+      "part": "a",
+      "marks": 6,
+      "or_group": "Q9/Q10",
+      "is_or_alternative": true,
+      "text": "Explain the details to be drafted for achieving quality in software."
+    },
+    {
+      "module": 5,
+      "q_no": 9,
+      "part": "b",
+      "marks": 8,
+      "or_group": "Q9/Q10",
+      "is_or_alternative": true,
+      "text": "Explain the software quality characteristics of ISO 9126."
+    },
+    {
+      "module": 5,
+      "q_no": 9,
+      "part": "c",
+      "marks": 6,
+      "or_group": "Q9/Q10",
+      "is_or_alternative": true,
+      "text": "Explain process requirements for the process quality management."
+    },
+    {
+      "module": 5,
+      "q_no": 10,
+      "part": "a",
+      "marks": 10,
+      "or_group": "Q9/Q10",
+      "is_or_alternative": true,
+      "text": "Explain about the decomposition techniques."
+    },
+    {
+      "module": 5,
+      "q_no": 10,
+      "part": "b",
+      "marks": 10,
+      "or_group": "Q9/Q10",
+      "is_or_alternative": true,
+      "text": "Explain the COCOMO II model."
+    }
+  ]
+}

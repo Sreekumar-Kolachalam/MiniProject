@@ -1,0 +1,192 @@
+{
+  "paper": "BCS501-model-set-1-paper.pdf",
+  "source": "prototype/papers/BCS501-model-set-1-paper.pdf",
+  "university": "VTU",
+  "subject": "BCS501",
+  "verified": false,
+  "verified_by": null,
+  "notes": "DRAFT from the prototype parser. Check every question against the PDF, then set verified=true and verified_by.",
+  "main_question_total": 20,
+  "questions": [
+    {
+      "module": 1,
+      "q_no": 1,
+      "part": "a",
+      "marks": 10,
+      "or_group": "Q1/Q2",
+      "is_or_alternative": true,
+      "text": "Define process and explain generic process framework for software engineering."
+    },
+    {
+      "module": 1,
+      "q_no": 1,
+      "part": "b",
+      "marks": 10,
+      "or_group": "Q1/Q2",
+      "is_or_alternative": true,
+      "text": "Explain the different attributes are encountered in the vast majority of WebApps."
+    },
+    {
+      "module": 1,
+      "q_no": 2,
+      "part": "a",
+      "marks": 10,
+      "or_group": "Q1/Q2",
+      "is_or_alternative": true,
+      "text": "Compare and contrast Waterfall model and spiral model"
+    },
+    {
+      "module": 1,
+      "q_no": 2,
+      "part": "b",
+      "marks": 10,
+      "or_group": "Q1/Q2",
+      "is_or_alternative": true,
+      "text": "Discuss the David Hooker’s seven principles of software engineering practice."
+    },
+    {
+      "module": 2,
+      "q_no": 3,
+      "part": "a",
+      "marks": 10,
+      "or_group": "Q3/Q4",
+      "is_or_alternative": true,
+      "text": "With an example, describe the Class-Responsibility-Collaborator(CRC) modeling."
+    },
+    {
+      "module": 2,
+      "q_no": 3,
+      "part": "b",
+      "marks": 10,
+      "or_group": "Q3/Q4",
+      "is_or_alternative": true,
+      "text": "Explain three types of QFD with examples."
+    },
+    {
+      "module": 2,
+      "q_no": 4,
+      "part": "a",
+      "marks": 10,
+      "or_group": "Q3/Q4",
+      "is_or_alternative": true,
+      "text": "Explain scenario based model with example."
+    },
+    {
+      "module": 2,
+      "q_no": 4,
+      "part": "b",
+      "marks": 10,
+      "or_group": "Q3/Q4",
+      "is_or_alternative": true,
+      "text": "How can you develop an effective use case? Develop a UML use case diagram for home security function."
+    },
+    {
+      "module": 3,
+      "q_no": 5,
+      "part": "a",
+      "marks": 10,
+      "or_group": "Q5/Q6",
+      "is_or_alternative": true,
+      "text": "Elucidate the concepts of extreme programming(XP) with its functional diagram"
+    },
+    {
+      "module": 3,
+      "q_no": 5,
+      "part": "b",
+      "marks": 10,
+      "or_group": "Q5/Q6",
+      "is_or_alternative": true,
+      "text": "Elucidate SCRUM process with a neat diagram"
+    },
+    {
+      "module": 3,
+      "q_no": 6,
+      "part": "a",
+      "marks": 10,
+      "or_group": "Q5/Q6",
+      "is_or_alternative": true,
+      "text": "What is Agility? Explain Agility with the cost of change with Diagram. Explain the Principles of Agile Software Development"
+    },
+    {
+      "module": 3,
+      "q_no": 6,
+      "part": "b",
+      "marks": 10,
+      "or_group": "Q5/Q6",
+      "is_or_alternative": true,
+      "text": "Explain Safe Home Security functions for Flow Oriented Modeling and Behavioral Modeling."
+    },
+    {
+      "module": 4,
+      "q_no": 7,
+      "part": "a",
+      "marks": 10,
+      "or_group": "Q7/Q8",
+      "is_or_alternative": true,
+      "text": "Explain the procedure of setting objectives for successful completion of software project."
+    },
+    {
+      "module": 4,
+      "q_no": 7,
+      "part": "b",
+      "marks": 10,
+      "or_group": "Q7/Q8",
+      "is_or_alternative": true,
+      "text": "With example explain different categories of Software Projects."
+    },
+    {
+      "module": 4,
+      "q_no": 8,
+      "part": "a",
+      "marks": 10,
+      "or_group": "Q7/Q8",
+      "is_or_alternative": true,
+      "text": "Elucidate the concepts in activity planning in software project management."
+    },
+    {
+      "module": 4,
+      "q_no": 8,
+      "part": "b",
+      "marks": 10,
+      "or_group": "Q7/Q8",
+      "is_or_alternative": true,
+      "text": "Explain the Risk Evaluation with example."
+    },
+    {
+      "module": 5,
+      "q_no": 9,
+      "part": "a",
+      "marks": 10,
+      "or_group": "Q9/Q10",
+      "is_or_alternative": true,
+      "text": "Define software quality and explain place of software quality in project management."
+    },
+    {
+      "module": 5,
+      "q_no": 9,
+      "part": "b",
+      "marks": 10,
+      "or_group": "Q9/Q10",
+      "is_or_alternative": true,
+      "text": "Explain capability process model and CMM key areas."
+    },
+    {
+      "module": 5,
+      "q_no": 10,
+      "part": "a",
+      "marks": 10,
+      "or_group": "Q9/Q10",
+      "is_or_alternative": true,
+      "text": "Explain Quality Management Systems with Principles of BSENISO 9001:2000"
+    },
+    {
+      "module": 5,
+      "q_no": 10,
+      "part": "b",
+      "marks": 10,
+      "or_group": "Q9/Q10",
+      "is_or_alternative": true,
+      "text": "List and Explain the Techniques to enhance Software Quality and Software Reliability."
+    }
+  ]
+}
