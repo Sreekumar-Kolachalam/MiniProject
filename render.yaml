@@ -27,3 +27,11 @@ services:
         sync: false
       - key: TELEGRAM_WEBHOOK_SECRET
         sync: false
+      - key: EMBEDDINGS          # "off" on the free plan (image built without the ML library)
+        value: "off"
+      - key: LLM_PROVIDER        # optional AI layer (decision 0014): off | ollama | anthropic
+        value: "off"
+      - key: LLM_MODEL
+        sync: false
+      - key: ANTHROPIC_API_KEY   # only with LLM_PROVIDER=anthropic (needs the anthropic package)
+        sync: false

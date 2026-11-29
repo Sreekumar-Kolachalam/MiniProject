@@ -283,3 +283,22 @@ def test_hits_covering_more_of_the_question_rank_first() -> None:
     }
     result, _ = run_ask([hostel, exams], "What is the revaluation fee?")
     assert "400 rupees" in result.answer and result.sources[0]["title"] == "Exams"
+
+
+def test_a_document_deleted_before_indexing_is_skipped_quietly() -> None:
+    import httpx  # noqa: PLC0415
+
+    from app.config import Settings  # noqa: PLC0415
+    from app.supabase import Supabase  # noqa: PLC0415
+
+    fake = FakeSupabase()  # no kb_documents rows: it was deleted
+    settings = Settings(
+        supabase_url="http://s.test", supabase_anon_key="a", supabase_service_role_key="service-key"
+    )
+
+    async def go() -> None:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(fake)) as client:
+            await ingest_kb_document({"target_id": "gone"}, Supabase(settings, client))
+
+    asyncio.run(go())  # no error, so the worker doesn't retry
+    assert "kb_chunks" not in fake.inserted and not fake.patches

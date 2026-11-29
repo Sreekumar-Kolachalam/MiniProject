@@ -114,7 +114,7 @@ async def ingest_kb_document(job: dict[str, Any], supabase: Supabase) -> None:
         "kb_documents", {"id": f"eq.{doc_id}", "select": "id,title,body"}
     )
     if not rows:
-        raise LookupError(f"document {doc_id} not found")
+        return  # deleted after the job was queued: nothing to index (its chunks went with it)
     chunks = split_chunks(redact(rows[0]["body"]))
     embedder = default_embedder()
     vectors = (

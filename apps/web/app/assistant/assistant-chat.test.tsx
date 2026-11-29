@@ -37,6 +37,22 @@ describe("AssistantChat", () => {
     const ask = vi.fn();
     render(<AssistantChat ask={ask} />);
     fireEvent.change(screen.getByLabelText("Your question"), { target: { value: "hi" } });
-    expect((screen.getByRole("button", { name: "Ask" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  it("asks the question from the link once (form sent before the page was ready)", async () => {
+    const ask = askWith({ known: false, answer: "I don't know. Please ask the exam section.", mode: "search", sources: [] });
+    render(<AssistantChat ask={ask} initialQuestion="What is the Wi-Fi password?" />);
+    expect(await screen.findByText("What is the Wi-Fi password?")).toBeTruthy();
+    expect(ask).toHaveBeenCalledTimes(1);
+  });
+
+  it("still works as a plain form: the box is named q and sends to /assistant", () => {
+    render(<AssistantChat ask={vi.fn()} />);
+    const input = screen.getByLabelText("Your question") as HTMLInputElement;
+    expect(input.name).toBe("q");
+    expect(input.form?.getAttribute("action")).toBe("/assistant");
+    expect(input.form?.getAttribute("method")).toBe("get");
   });
 });

@@ -1,10 +1,11 @@
 import Link from "next/link";
+import { Suspense } from "react";
 
 import { AssistantChat } from "./assistant-chat";
 
 export const metadata = { title: "Ask the college · StudyPilot" };
 
-export default function AssistantPage() {
+export default function AssistantPage({ searchParams }: PageProps<"/assistant">) {
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-5 p-4 sm:p-6">
       <Link href="/dashboard" className="text-sm text-muted-foreground underline">← Your subjects</Link>
@@ -15,7 +16,14 @@ export default function AssistantPage() {
           date. If it isn&apos;t in them, you&apos;ll get &ldquo;I don&apos;t know&rdquo; and who to ask.
         </p>
       </div>
-      <AssistantChat />
+      <Suspense fallback={<AssistantChat />}>
+        <ChatWithQuestion searchParams={searchParams} />
+      </Suspense>
     </main>
   );
+}
+
+async function ChatWithQuestion({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const q = (await searchParams).q;
+  return <AssistantChat initialQuestion={typeof q === "string" ? q.slice(0, 300) : ""} />;
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,15 +15,19 @@ const defaultAsk: Ask = async (question) => {
   return askCollege(data.session?.access_token ?? "", question);
 };
 
-export function AssistantChat({ ask = defaultAsk }: { ask?: Ask }) {
+/**
+ * The form also works before the page's script has loaded: a plain submit goes to
+ * /assistant?q=..., and the page passes that question in as `initialQuestion`.
+ */
+export function AssistantChat({ ask = defaultAsk, initialQuestion = "" }: { ask?: Ask; initialQuestion?: string }) {
   const [question, setQuestion] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [busy, setBusy] = useState(false);
+  const askedInitial = useRef(false);
 
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
-    const q = question.trim();
-    if (q.length < 3 || busy) return;
+  async function send(raw: string) {
+    const q = raw.trim();
+    if (q.length < 3) return;
     setBusy(true);
     setQuestion("");
     let turn: Turn;
@@ -36,18 +40,32 @@ export function AssistantChat({ ask = defaultAsk }: { ask?: Ask }) {
     setBusy(false);
   }
 
+  useEffect(() => {
+    if (initialQuestion && !askedInitial.current) {
+      askedInitial.current = true;
+      void send(initialQuestion);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- ask the URL's question once
+  }, [initialQuestion]);
+
+  function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (!busy) void send(question);
+  }
+
   return (
     <div className="flex flex-col gap-4">
-      <form onSubmit={submit} className="flex gap-2">
+      <form onSubmit={submit} method="get" action="/assistant" className="flex gap-2">
         <label htmlFor="college-q" className="sr-only">Your question</label>
         <Input
           id="college-q"
+          name="q"
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
           placeholder="e.g. When do the semester exams start?"
           maxLength={300}
         />
-        <Button type="submit" disabled={busy || question.trim().length < 3}>{busy ? "Looking…" : "Ask"}</Button>
+        <Button type="submit" disabled={busy}>{busy ? "Looking…" : "Ask"}</Button>
       </form>
       <ol className="flex flex-col gap-3" aria-label="Answers">
         {turns.map((t, i) => (
