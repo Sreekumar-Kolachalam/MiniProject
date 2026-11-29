@@ -177,6 +177,13 @@ class Supabase:
                     break
             return bytes(data)
 
+    async def delete_user(self, user_id: str) -> None:
+        """Delete a login (Supabase Auth admin API). Profile rows cascade from it."""
+        response = await self._client.delete(
+            f"{self._url}/auth/v1/admin/users/{user_id}", headers=self._service_headers()
+        )
+        self._check(response, "delete user")
+
     async def delete_object(self, path: str) -> None:
         response = await self._client.delete(
             f"{self._url}/storage/v1/object/{PAPERS_BUCKET}/{path}", headers=self._service_headers()

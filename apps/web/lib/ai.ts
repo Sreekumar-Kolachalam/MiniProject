@@ -174,3 +174,13 @@ export function replanPlan(
     fetchImpl,
   );
 }
+
+/** DELETE /me: permanently delete the caller's account (decision 0010). */
+export async function deleteAccount(accessToken: string, fetchImpl: typeof fetch = fetch): Promise<void> {
+  const response = await fetchImpl(`${aiBaseUrl()}/me`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ confirm: "DELETE" }),
+  });
+  if (!response.ok) throw new AiServiceError(`Account deletion failed (${response.status})`, response.status);
+}

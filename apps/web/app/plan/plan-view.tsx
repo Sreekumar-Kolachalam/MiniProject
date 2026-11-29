@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 
 import { Button } from "@/components/ui/button";
 import { replanPlan } from "@/lib/ai";
+import { capture } from "@/lib/analytics";
 import { KIND_LABEL, minutesLabel, missedTasks, nextDays, tasksOn, type PlanTask } from "@/lib/plan";
 import { createClient } from "@/lib/supabase/client";
 
@@ -13,6 +14,7 @@ type Props = {
   today: string;
   planId: string;
   notes: string[];
+  userId?: string;
   /** Injected in tests. */
   setDone?: (taskId: string, done: boolean) => Promise<boolean>;
   replan?: (planId: string) => Promise<void>;
@@ -28,7 +30,15 @@ async function replanWithSession(planId: string): Promise<void> {
   await replanPlan(data.session?.access_token ?? "", planId);
 }
 
-export function PlanView({ tasks: initial, today, planId, notes, setDone = setDoneInDb, replan = replanWithSession }: Props) {
+export function PlanView({
+  tasks: initial,
+  today,
+  planId,
+  notes,
+  userId = "",
+  setDone = setDoneInDb,
+  replan = replanWithSession,
+}: Props) {
   const router = useRouter();
   const [tasks, setTasks] = useState(initial);
   const [view, setView] = useState<"today" | "week">("today");
@@ -43,6 +53,8 @@ export function PlanView({ tasks: initial, today, planId, notes, setDone = setDo
     if (!(await setDone(task.id, done))) {
       setTasks((all) => all.map((t) => (t.id === task.id ? { ...t, done: !done } : t)));
       setError("Couldn't save that. Check your connection and try again.");
+    } else if (done) {
+      void capture("task_done", userId, { kind: task.kind, minutes: task.minutes });
     }
   }
 
@@ -51,6 +63,7 @@ export function PlanView({ tasks: initial, today, planId, notes, setDone = setDo
     startReplan(async () => {
       try {
         await replan(planId);
+        void capture("replan", userId, { missed: missed.length });
         router.refresh();
       } catch {
         setError("Couldn't replan right now. Try again in a minute.");

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
+import { FeedbackButton } from "@/components/feedback/feedback-button";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { Subject } from "@/lib/onboarding";
@@ -112,9 +113,14 @@ async function DashboardContent() {
         ))}
       </ul>
       <AiConnectionCheck />
-      <Link href="/onboarding" className="text-sm text-muted-foreground underline">
-        Change college, branch or semester
-      </Link>
+      <div className="flex flex-wrap items-start justify-between gap-3 text-sm text-muted-foreground">
+        <div className="flex flex-wrap gap-4">
+          <Link href="/onboarding" className="underline">Change college, branch or semester</Link>
+          <Link href="/settings" className="underline">Settings</Link>
+          <Link href="/privacy" className="underline">Privacy</Link>
+        </div>
+        <FeedbackButton />
+      </div>
     </>
   );
 }

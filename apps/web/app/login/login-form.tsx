@@ -26,6 +26,7 @@ export function LoginForm() {
   const params = useSearchParams();
   const next = safeNextPath(params.get("next"));
   const linkError = params.get("error") === "link";
+  const deleted = params.get("deleted") === "1";
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<Status>({ kind: "idle" });
 
@@ -66,6 +67,9 @@ export function LoginForm() {
 
   return (
     <div className="flex flex-col gap-4">
+      {deleted && (
+        <p role="status" className="text-sm text-muted-foreground">Your account has been deleted.</p>
+      )}
       {linkError && (
         <p role="alert" className="text-sm text-destructive">
           That login link has expired or was already used. Send a new one.

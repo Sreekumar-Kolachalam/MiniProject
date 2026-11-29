@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { createPlan } from "@/lib/ai";
+import { capture } from "@/lib/analytics";
 import { CONFIDENCE_LABELS, validateSetup, type SetupErrors } from "@/lib/setup";
 import { createClient } from "@/lib/supabase/client";
 
@@ -43,6 +44,7 @@ async function saveAndPlan(input: SaveInput): Promise<string | null> {
   const conf = await supabase.from("topic_confidence").upsert(rows, { onConflict: "user_id,topic_id" });
   if (conf.error) return "Could not save your confidence ratings.";
   await createPlan(session.access_token, input.hoursPerDay);
+  void capture("plan_created", userId, { hours_per_day: input.hoursPerDay });
   return null;
 }
 

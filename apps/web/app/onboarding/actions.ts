@@ -2,6 +2,8 @@
 
 import { redirect } from "next/navigation";
 
+import { capture } from "@/lib/analytics";
+
 import {
   choicesConsistent,
   validateOnboarding,
@@ -50,5 +52,6 @@ export async function saveOnboarding(
     .eq("id", userId);
   if (error) return { message: "Could not save your details. Please try again." };
 
+  await capture("onboarding_done", userId, { semester: input.semester });
   redirect("/dashboard");
 }

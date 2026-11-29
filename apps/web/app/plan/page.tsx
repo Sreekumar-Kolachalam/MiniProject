@@ -2,6 +2,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
+import { FeedbackButton } from "@/components/feedback/feedback-button";
 import { buttonVariants } from "@/components/ui/button";
 import { todayIST, type PlanTask } from "@/lib/plan";
 import { createClient } from "@/lib/supabase/server";
@@ -20,6 +21,9 @@ export default function PlanPage() {
       <Suspense fallback={<p className="text-sm text-muted-foreground">Loading your plan…</p>}>
         <PlanContent />
       </Suspense>
+      <div className="flex justify-end">
+        <FeedbackButton />
+      </div>
     </main>
   );
 }
@@ -76,5 +80,14 @@ async function PlanContent() {
   });
   const notes = [...latest.values()].flatMap((p) => (p.basis as { notes?: string[] } | null)?.notes ?? []);
 
-  return <PlanView tasks={tasks} today={todayIST()} planId={planIds[0]} notes={[...new Set(notes)]} />;
+  const { data: claims } = await supabase.auth.getClaims();
+  return (
+    <PlanView
+      tasks={tasks}
+      today={todayIST()}
+      planId={planIds[0]}
+      notes={[...new Set(notes)]}
+      userId={claims?.claims?.sub ?? ""}
+    />
+  );
 }

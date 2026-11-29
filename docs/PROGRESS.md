@@ -18,7 +18,7 @@ Last updated: 2026-11-29.
 | 2.2 | Shared-pool fallback | done | A brand-new student sees the BCS501 analysis with "Based on 5 papers from VTU (2024–2026)"; private papers are never used. |
 | 2.3 | Study-plan generator | done | Plans respect the hours budget; replanning after a missed day works (local Supabase). Minutes per topic: decision 0009. |
 | 2.4 | Dashboard, heatmap and plan UI | done (needs you for the classmate test) | Login → plan took 93 s in Claude Code's own browser run. A real classmate test (< 3 min, no help) needs a person. |
-| 2.5 | MVP launch to one class | todo | |
+| 2.5 | MVP launch to one class | done (needs you for the launch) | App side ready: analytics (off until a key is set), privacy draft, account deletion, feedback, launch checklist. Real launch = your steps in docs/launch.md. |
 | 3.1 | Notes sharing | todo | |
 | 3.2 | Announcements and verification | todo | |
 | 3.3 | Notifications | todo | |
@@ -398,3 +398,43 @@ Last updated: 2026-11-29.
 - No real screen sketches from the team were used.
 
 **In simple words:** Students now have three main screens. The subject page shows a heatmap of which topics carried marks in each past paper (darker = more marks), the questions that keep repeating, and trends. The setup page asks for the exam date, daily hours and how confident they feel about each topic. The plan page shows today's checklist with a reason for each task and the next 7 days. If they miss tasks, one "Replan" button spreads them over the coming days.
+
+### 2.5 MVP launch to one class
+**Plan**
+1. Analytics: tiny PostHog sender in the web app (HTTP capture API, no new package, off unless a key is set) for signup, onboarding_done, paper_uploaded, plan_created, task_done, replan (decision 0010).
+2. `/privacy`: plain-language draft privacy notice for the team to review.
+3. Account deletion: `DELETE /me` in the AI service (service role): deletes private uploads (rows + files), anonymises shared uploads and announcements, then deletes the login (cascades to all personal tables). Settings page with a typed confirmation.
+4. Feedback: `feedback` table (RLS: students insert their own, only admins read) + a feedback button on every page after login.
+5. `docs/launch.md`: production checklist (env vars, migrations, backups, RLS tests, error monitoring, rate limits, privacy review).
+6. Run every test suite.
+
+**Built**
+- Analytics (decision 0010): `lib/analytics.ts` sends signup, onboarding_done, paper_uploaded, plan_created, task_done, replan to PostHog's HTTP API, with only a random user id and small counts; off unless `NEXT_PUBLIC_POSTHOG_KEY` is set; never throws.
+- `/privacy`: draft notice (what we store, who sees what, AI, deletion, where data lives, DPDP Act), marked as a draft for the team.
+- Account deletion: `DELETE /me` (AI service, typed `{"confirm": "DELETE"}`) deletes private uploads (rows + files, or hands them to a classmate who uploaded the same file), then the login; the database cascades/anonymises the rest. `/settings` with a typed-DELETE confirmation; the login page then says "Your account has been deleted".
+- Feedback: migration `…000007_feedback.sql` (students insert their own, can't read; admins read) + Feedback button on the dashboard and plan page.
+- `docs/launch.md`: production checklist (env vars, migrations, backups, private bucket, worker, RLS tests, privacy review, monitoring, analytics, content, tests, launch-week goal).
+- Tests: AI 172 (+4 deletion), web 93 (+8: analytics on/off/failure, feedback, delete confirmation/success/failure), SQL RLS +2 (feedback).
+
+**Checks**
+- 👤 "10+ real students used it" and "You have usage numbers and feedback": **need a real launch**; follow `docs/launch.md`.
+- ✅ Account deletion on local Supabase: profile, exams, private paper and its file gone; shared paper kept with uploader removed; the login no longer works.
+- ✅ Feedback RLS: students can send but not read feedback, and can't send it as someone else.
+- ✅ All tests, lint and build.
+
+**Weak**
+- No rate limits yet (Step 4.1). No hosted error tracker (not on the allowed list); use Render/Vercel logs.
+- The privacy text is a draft by Claude Code, not legal advice: the team must review it.
+- Signup is detected as "account created in the last 10 minutes" at first login.
+
+**In simple words:** The app is ready for a small trial. It can count (anonymously) how students use it once you add a PostHog key, has a plain privacy notice, lets anyone delete their account and private data with one confirmed button, and has a feedback button. `docs/launch.md` is the checklist of everything to switch on before sharing the link with your class.
+
+---
+
+## Phase 2 summary (Analysis and the study plan, the MVP)
+
+**What works:** every student gets a topic-level analysis of BCS501 (heatmap, repeated questions, trends) from the best available pool of papers, and a day-by-day plan that respects their hours, skips what they know, spaces revisions and ends with past-paper practice. They can tick tasks, see the next 7 days and replan after missing a day. Analytics, privacy notice, feedback and account deletion are ready for a launch.
+
+**How to try it locally:** start Supabase, the AI service, the worker and the web app (README), load the sample papers (`.venv/bin/python -m scripts.load_sample_papers` in `services/ai`), log in at http://localhost:3000 with any email (link in Mailpit at http://127.0.0.1:54324), pick VTU / Demo Institute / CSE / Sem 5, open BCS501 → "Make my study plan".
+
+**What's weak:** nothing is deployed yet; no real students yet; 62 topics overflow short plans (long "notes" list); no rate limits; trends come from only 5 papers.

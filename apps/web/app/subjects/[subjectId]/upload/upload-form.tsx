@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { registerPaper, type Registered } from "@/lib/ai";
+import { capture } from "@/lib/analytics";
 import { createClient } from "@/lib/supabase/client";
 import { checkFileBasics, prepareUpload, uploadFormSchema } from "@/lib/upload";
 
@@ -78,15 +79,18 @@ export function UploadForm({ subjectId }: { subjectId: string }) {
         setErrors({ form: "Your login expired. Log in again." });
         return;
       }
-      setResult(
-        await registerPaper(token, {
-          subject_id: subjectId,
-          year: fields.data.year,
-          exam_type: fields.data.examType,
-          share: fields.data.share,
-          file_path: prepared.path,
-        }),
-      );
+      const registered = await registerPaper(token, {
+        subject_id: subjectId,
+        year: fields.data.year,
+        exam_type: fields.data.examType,
+        share: fields.data.share,
+        file_path: prepared.path,
+      });
+      setResult(registered);
+      void capture("paper_uploaded", data.session?.user.id ?? "", {
+        duplicate: registered.duplicate,
+        kind: prepared.kind,
+      });
     } catch (err) {
       setErrors({ form: err instanceof Error ? err.message : "Something went wrong" });
     } finally {

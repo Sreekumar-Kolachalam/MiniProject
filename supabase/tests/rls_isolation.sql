@@ -230,6 +230,20 @@ select rls_test.check_eq(
   (select count(*) from public.mark_announcement_official('aaaaaaaa-0000-0000-0000-0000000000e1')
    where state = 'official'), 1, 'class rep can mark announcement official');
 
+-- Feedback: students can send it but not read anyone's (not even their own).
+select rls_test.login('aaaaaaaa-0000-0000-0000-00000000000a');
+insert into public.feedback (page, message) values ('/plan', 'Great app');
+select rls_test.check_eq((select count(*) from public.feedback), 0, 'students cannot read feedback');
+do $$
+begin
+  insert into public.feedback (user_id, message)
+  values ('bbbbbbbb-0000-0000-0000-00000000000b', 'pretending to be B');
+  raise exception 'FAIL: A sent feedback as B';
+exception when insufficient_privilege then
+  raise notice 'ok: feedback cannot be sent in someone else''s name';
+end;
+$$;
+
 reset role;
 \echo 'All RLS isolation checks passed.'
 rollback;

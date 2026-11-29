@@ -28,11 +28,19 @@ class FakeSupabase:
     syllabus: list[dict[str, Any]] = field(default_factory=list)  # syllabus_units rows
     enqueued: list[tuple[str, str]] = field(default_factory=list)
     analyses: dict[str, dict[str, Any]] = field(default_factory=dict)  # subject_id -> result
+    deleted_users: list[str] = field(default_factory=list)
+    my_private_papers: list[dict[str, Any]] = field(default_factory=list)
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path
         token = request.headers.get("authorization", "").removeprefix("Bearer ")
         is_service = token == SERVICE_KEY
+
+        if path.startswith("/auth/v1/admin/users/"):
+            if not is_service:
+                return httpx.Response(403)
+            self.deleted_users.append(path.rsplit("/", 1)[-1])
+            return httpx.Response(200)
 
         if path == "/auth/v1/user":
             if token == GOOD_TOKEN:
@@ -89,6 +97,12 @@ class FakeSupabase:
         if table == "subject_analysis":
             subject = request.url.params.get("subject_id", "").removeprefix("eq.")
             return [{"result": self.analyses[subject]}] if subject in self.analyses else []
+        if (
+            table == "papers"
+            and is_service
+            and request.url.params.get("visibility") == "eq.private"
+        ):
+            return self.my_private_papers
         if table == "papers":
             visible = is_service or wanted in self.visible_papers
             row = self.papers.get(wanted)
