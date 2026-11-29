@@ -17,7 +17,7 @@ Last updated: 2026-11-29.
 | 2.1 | Topic-level analysis | done | BCS501 (5 papers): every paper totals 100; top topics and 17 repeated questions found. |
 | 2.2 | Shared-pool fallback | done | A brand-new student sees the BCS501 analysis with "Based on 5 papers from VTU (2024–2026)"; private papers are never used. |
 | 2.3 | Study-plan generator | done | Plans respect the hours budget; replanning after a missed day works (local Supabase). Minutes per topic: decision 0009. |
-| 2.4 | Dashboard, heatmap and plan UI | todo | |
+| 2.4 | Dashboard, heatmap and plan UI | done (needs you for the classmate test) | Login → plan took 93 s in Claude Code's own browser run. A real classmate test (< 3 min, no help) needs a person. |
 | 2.5 | MVP launch to one class | todo | |
 | 3.1 | Notes sharing | todo | |
 | 3.2 | Announcements and verification | todo | |
@@ -368,3 +368,33 @@ Last updated: 2026-11-29.
 - Dates use India time (IST) for "today".
 
 **In simple words:** Given the exam date, how many hours a student has each day and how confident they feel about each topic, the planner fills each day with the most important topics first. Important means asked often, worth many marks, the student feels weak on it, and the exam is close. It adds short revisions 1, 3, 7 and 14 days after first study, and keeps the last day or two before the exam for solving past papers, especially the most repeated questions. Every task says why it's there. If a day is missed, "replan" keeps what's done and spreads the rest from today.
+
+### 2.4 Dashboard, heatmap and plan UI
+**Plan** (no sketches from the team, so a simple default layout)
+1. Analysis gains a topic × paper marks matrix; plans store their "didn't fit" notes.
+2. `/subjects/[id]`: basis message (+ "approximate" badge), heatmap of topics × papers (single-hue blue ramp from the dataviz guide, darker = more marks, hover tooltip on every cell, a plain table underneath for screen readers), most repeated questions with years, rising/falling topics, empty state for syllabus-only mode with an upload prompt.
+3. `/subjects/[id]/setup`: exam date, hours per day, confidence slider (1–5) per topic grouped by unit; saves `exams` + `topic_confidence` directly under RLS, then calls `POST /plans`.
+4. `/plan`: today's checklist (tick to mark done, with the reason), a week view, missed tasks with a "Replan" button, and plan notes.
+5. Mobile-first, loading and error states, no new chart library (a heatmap is a coloured table).
+6. Tests for the helpers and components; then a timed walkthrough from login to plan in the browser.
+
+**Built**
+- Analysis: topic × paper marks matrix (+ paper columns) for the heatmap; results carry a `version`, and older cached results are recomputed (bug found in the walkthrough: the cache from before the matrix showed an empty heatmap).
+- Plans save their notes (skipped topics, what didn't fit) in `study_plans.basis.notes` (bug found in the walkthrough: create didn't save them).
+- `/subjects/[id]`: basis message + "approximate" badge, heatmap (topics × papers, blue 100→600 ramp, every cell has a tooltip/aria-label, top 15 asked topics or "show all"), most repeated questions with years, rising/falling topics, syllabus-only empty state with an upload prompt, error state.
+- `/subjects/[id]/setup`: exam date, hours per day, a 1–5 slider per topic grouped by unit (labels "New to me"…"I know this"); saves `exams` + `topic_confidence` under RLS, calls `POST /plans`, opens `/plan`.
+- `/plan`: Today checklist (tick to mark done, optimistic with rollback, reason under each task), "Next 7 days" view, missed-tasks banner with Replan, plan notes; stable task order (revision, past papers, study).
+- Dashboard: "Topics & plan" and "Upload a paper" per subject, "My plan" button. `/plan` needs login.
+- Tests: web 85 (+26: heatmap colours/scale, trends, plan dates/missed/next 7 days/order, setup validation, setup form, plan view toggle/rollback/replan/week/notes, heatmap component); AI 168 (+3).
+
+**Checks**
+- 👤 "A classmate can go from login to a usable plan in under 3 minutes without help": **needs a real person.** Claude Code's own run in the browser as a brand-new student (home → email link → onboarding → BCS501 → heatmap → setup → plan) took **93 s**, including tool delays. To verify: give a classmate the link and a stopwatch, say nothing, and note where they hesitate.
+- ✅ Heatmap, repeats, trends and basis message render for BCS501; the plan shows 2 h today with reasons; ticking a task survives a reload; mobile (375 px) layout checked.
+
+**Weak**
+- 62 topics don't fit in 2 h/day for 3 weeks: the plan shows "Plan notes (43)", which is honest but long. It may need a clearer "what you'll skip" summary.
+- Range sliders: 62 of them is a lot on a phone; units are collapsible, but a "quick set" per unit would help.
+- Heatmap is light-mode only (no separate dark palette yet).
+- No real screen sketches from the team were used.
+
+**In simple words:** Students now have three main screens. The subject page shows a heatmap of which topics carried marks in each past paper (darker = more marks), the questions that keep repeating, and trends. The setup page asks for the exam date, daily hours and how confident they feel about each topic. The plan page shows today's checklist with a reason for each task and the next 7 days. If they miss tasks, one "Replan" button spreads them over the coming days.

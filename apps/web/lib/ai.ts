@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { analysisSchema, type Analysis } from "./analysis";
+
 /** Typed client for the FastAPI AI service. Always sends the user's access token. */
 
 export const meSchema = z.object({
@@ -125,4 +127,50 @@ export function getPaperStatus(
 /** A status that will not change any more without someone acting. */
 export function isFinalStatus(status: PaperStatus): boolean {
   return status === "done" || status === "failed" || status === "review";
+}
+
+// -- analysis and plans -----------------------------------------------------------
+
+export function getAnalysis(
+  accessToken: string,
+  subjectId: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<Analysis> {
+  return aiRequest(
+    `/subjects/${encodeURIComponent(subjectId)}/analysis`,
+    accessToken,
+    analysisSchema,
+    { method: "GET", cache: "no-store" },
+    fetchImpl,
+  );
+}
+
+const planResultSchema = z.object({ notes: z.array(z.string()).default([]) }).passthrough();
+
+export function createPlan(
+  accessToken: string,
+  hoursPerDay: number,
+  fetchImpl: typeof fetch = fetch,
+): Promise<z.infer<typeof planResultSchema>> {
+  return aiRequest(
+    "/plans",
+    accessToken,
+    planResultSchema,
+    { method: "POST", body: JSON.stringify({ hours_per_day: hoursPerDay }) },
+    fetchImpl,
+  );
+}
+
+export function replanPlan(
+  accessToken: string,
+  planId: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<z.infer<typeof planResultSchema>> {
+  return aiRequest(
+    `/plans/${encodeURIComponent(planId)}/replan`,
+    accessToken,
+    planResultSchema,
+    { method: "POST" },
+    fetchImpl,
+  );
 }

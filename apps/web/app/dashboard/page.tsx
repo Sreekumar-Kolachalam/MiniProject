@@ -53,11 +53,16 @@ async function DashboardContent() {
             {college.name} · {profile.branch} · Semester {profile.semester}
           </p>
         </div>
+        <div className="flex items-center gap-2">
+          <Link href="/plan" className={buttonVariants({ variant: "outline", size: "sm" })}>
+            My plan
+          </Link>
         <form action="/auth/signout" method="post">
           <Button type="submit" variant="ghost" size="sm">
             Log out
           </Button>
         </form>
+        </div>
       </header>
 
       {error && (
@@ -86,16 +91,21 @@ async function DashboardContent() {
                 <CardDescription className="font-mono">{s.code}</CardDescription>
                 <CardTitle>{s.name}</CardTitle>
                 <CardDescription>
-                  {s.scheme_year} scheme · analysis and plan coming soon
+                  {s.scheme_year} scheme
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <Link
-                  href={`/subjects/${s.id}/upload`}
-                  className={buttonVariants({ variant: "outline", size: "sm" })}
-                >
-                  Upload a paper
-                </Link>
+                <div className="flex flex-wrap gap-2">
+                  <Link href={`/subjects/${s.id}`} className={buttonVariants({ size: "sm" })}>
+                    Topics &amp; plan
+                  </Link>
+                  <Link
+                    href={`/subjects/${s.id}/upload`}
+                    className={buttonVariants({ variant: "outline", size: "sm" })}
+                  >
+                    Upload a paper
+                  </Link>
+                </div>
               </CardContent>
             </Card>
           </li>

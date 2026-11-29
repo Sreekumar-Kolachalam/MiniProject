@@ -13,7 +13,7 @@ from .pool import (
     choose_pool,
     syllabus_overlap,
 )
-from .service import compute_analysis
+from .service import ANALYSIS_VERSION, compute_analysis
 
 PAPER_FIELDS = (
     "id,subject_id,year,exam_type,scheme_year,visibility,uploader_id,"
@@ -179,6 +179,11 @@ async def _cached_if_same_pool(
     rows = await supabase.select_as_service(
         "subject_analysis", {"subject_id": f"eq.{subject_id}", "select": "result"}
     )
-    if not rows or rows[0]["result"].get("basis", {}).get("papers") != len(choice.paper_ids):
+    if not rows:
         return None
-    return rows[0]["result"]
+    result = rows[0]["result"]
+    if result.get("version") != ANALYSIS_VERSION:
+        return None  # computed by older code: recompute
+    if result.get("basis", {}).get("papers") != len(choice.paper_ids):
+        return None
+    return result

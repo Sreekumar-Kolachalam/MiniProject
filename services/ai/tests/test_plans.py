@@ -83,3 +83,32 @@ def test_subject_input_from_an_analysis():
     assert subject_input(
         "s", "X", date(2027, 1, 20), {"topics": [], "pool": {"level": "syllabus"}}, {}, {}
     ).syllabus_only
+
+
+def test_create_plans_saves_the_notes_with_the_plan(monkeypatch: pytest.MonkeyPatch):
+    import asyncio
+
+    from app.planner import service
+    from app.planner.core import SubjectInput, TopicStats
+
+    saved: list = []
+
+    class Recorder:
+        async def insert_as_user(self, _token, table, rows):
+            saved.append((table, rows))
+            return (
+                [{"id": "plan-1", "subject_id": r["subject_id"]} for r in rows]
+                if table == "study_plans"
+                else rows
+            )
+
+    async def inputs(*_args):
+        topic = TopicStats("t", "Known topic", 1, 1, 1, 1.0, 10)
+        return [SubjectInput("s", "BCS501", date(2027, 1, 20), [topic], confidence={"t": 5})]
+
+    monkeypatch.setattr(service, "gather_inputs", inputs)
+    asyncio.run(service.create_plans(Recorder(), "tok", "u", 2, None, date(2027, 1, 4)))
+    plan_rows = dict(saved)["study_plans"]
+    assert plan_rows[0]["basis"]["notes"] == [
+        "BCS501: skipped Known topic (your confidence is 5/5)."
+    ]

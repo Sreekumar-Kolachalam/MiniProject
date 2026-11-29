@@ -3,8 +3,10 @@ import pandas as pd
 from app.analysis.compute import (
     SyllabusTopic,
     basis,
+    paper_columns,
     paper_totals,
     paper_weight,
+    topic_paper_matrix,
     topic_table,
     unit_table,
 )
@@ -140,3 +142,14 @@ def test_trends():
     trends = topic_trends(frame(rows), ["cocomo", "myths", "scrum"])
     assert trends == {"cocomo": "rising", "myths": "falling", "scrum": "rising"}
     assert topic_trends(frame(rows[:40]), ["cocomo"]) == {"cocomo": "not enough data"}
+
+
+def test_heatmap_matrix_counts_each_or_group_once():
+    rows = full_paper("p1", 2024, 1, ("cocomo", "scrum")) + full_paper(
+        "p2", 2025, 2, ("cocomo", "scrum")
+    )
+    matrix = topic_paper_matrix(frame(rows))
+    assert matrix["cocomo"] == {"p1": 10.0, "p2": 10.0}
+    assert matrix["scrum"] == {"p1": 20.0, "p2": 20.0}
+    cols = paper_columns(frame(rows), {"p1": "regular", "p2": "makeup"})
+    assert [c["label"] for c in cols] == ["2024 regular", "2025 makeup"]

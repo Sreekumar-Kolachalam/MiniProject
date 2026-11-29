@@ -10,8 +10,10 @@ from ..supabase import Supabase
 from .compute import (
     SyllabusTopic,
     basis,
+    paper_columns,
     paper_totals,
     paper_weight,
+    topic_paper_matrix,
     topic_table,
     unit_table,
     untagged_count,
@@ -20,6 +22,8 @@ from .repeats import Q, find_repeats
 from .trends import topic_trends
 
 EXAM_ORDER = {"model": 0, "regular": 1, "makeup": 2}  # within a year
+# Bump when the result's shape or rules change: older cached results are then recomputed.
+ANALYSIS_VERSION = 2
 MAX_REPEATS = 25
 
 
@@ -102,6 +106,7 @@ def compute_analysis(inputs: dict[str, Any]) -> dict[str, Any]:
     if not inputs["questions"]:
         empty_basis = {"papers": 0, "years": [], "sources": {}, "old_scheme_papers": 0}
         return {
+            "version": ANALYSIS_VERSION,
             "computed_at": computed_at,
             "basis": empty_basis,
             "topics": [],
@@ -109,6 +114,8 @@ def compute_analysis(inputs: dict[str, Any]) -> dict[str, Any]:
             "repeats": [],
             "trends": {},
             "paper_totals": {},
+            "papers": [],
+            "matrix": {},
             "untagged_questions": 0,
         }
     df = build_frame(inputs)
@@ -121,6 +128,7 @@ def compute_analysis(inputs: dict[str, Any]) -> dict[str, Any]:
         [Q(r.id, r.paper_id, int(r.year), r.text, r.topic_id, r.embedding) for r in df.itertuples()]
     )[:MAX_REPEATS]
     return {
+        "version": ANALYSIS_VERSION,
         "computed_at": computed_at,
         "basis": basis(df, exam_types),
         "topics": topics,
@@ -128,6 +136,8 @@ def compute_analysis(inputs: dict[str, Any]) -> dict[str, Any]:
         "repeats": repeats,
         "trends": trends,
         "paper_totals": paper_totals(df),
+        "papers": paper_columns(df, exam_types),
+        "matrix": topic_paper_matrix(df),
         "untagged_questions": untagged_count(df),
     }
 

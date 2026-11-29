@@ -66,3 +66,29 @@ def test_other_subjects_questions_are_retagged_to_our_topics():
     theirs = {"id": "q", "text": "Explain the COCOMO model.", "topic_id": "x", "unit_id": "x"}
     out = retag([theirs], units)
     assert (out[0]["topic_id"], out[0]["unit_id"]) == ("t1", "u5")
+
+
+def test_stale_cached_analysis_is_not_reused():
+    import asyncio
+
+    import httpx
+
+    from app.analysis.pool import PoolChoice
+    from app.analysis.service import ANALYSIS_VERSION
+    from app.analysis.student import _cached_if_same_pool
+    from app.config import Settings
+    from app.supabase import Supabase
+
+    async def cached(result):
+        fake = FakeSupabase(analyses={SUBJECT_ID: result})
+        settings = Settings(
+            supabase_url="http://x", supabase_anon_key="a", supabase_service_role_key="service-key"
+        )
+        async with httpx.AsyncClient(transport=httpx.MockTransport(fake)) as client:
+            choice = PoolChoice(3, ["p1", "p2"], [2024])
+            return await _cached_if_same_pool(Supabase(settings, client), SUBJECT_ID, choice)
+
+    fresh = {"version": ANALYSIS_VERSION, "basis": {"papers": 2}}
+    assert asyncio.run(cached(fresh)) == fresh
+    assert asyncio.run(cached({"basis": {"papers": 2}})) is None  # old shape, no version
+    assert asyncio.run(cached({**fresh, "basis": {"papers": 3}})) is None  # different pool

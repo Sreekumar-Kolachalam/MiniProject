@@ -120,6 +120,7 @@ async def create_plans(
         "hours_per_day": hours_per_day,
         "hours_by_weekday": hours_by_weekday,
         "start": start.isoformat(),
+        "notes": plan.notes,  # shown on the plan page (skipped topics, what didn't fit)
     }
     created = await supabase.insert_as_user(
         token,
@@ -187,7 +188,10 @@ async def replan(
         else []
     )
     await supabase.update_as_user(
-        token, "study_plans", {"id": f"in.({ids})"}, {"generated_at": datetime.now(IST).isoformat()}
+        token,
+        "study_plans",
+        {"id": f"in.({ids})"},
+        {"generated_at": datetime.now(IST).isoformat(), "basis": {**basis, "notes": plan.notes}},
     )
     return {
         "plans": list(latest.values()),

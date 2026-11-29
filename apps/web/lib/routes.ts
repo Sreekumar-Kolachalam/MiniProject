@@ -1,5 +1,5 @@
 /** Pages that need a logged-in user. */
-export const PROTECTED_PREFIXES = ["/dashboard", "/onboarding", "/subjects", "/admin"] as const;
+export const PROTECTED_PREFIXES = ["/dashboard", "/onboarding", "/subjects", "/admin", "/plan"] as const;
 
 export function isProtectedPath(pathname: string): boolean {
   return PROTECTED_PREFIXES.some(

@@ -103,6 +103,27 @@ def unit_table(questions: pd.DataFrame, unit_nos: list[int]) -> list[dict]:
     return out
 
 
+def topic_paper_matrix(questions: pd.DataFrame) -> dict[str, dict[str, float]]:
+    """topic_id -> {paper_id: marks it carried in that paper (OR counted once)}, for the heatmap."""
+    df = with_effective_marks(questions)
+    df = df[df["topic_id"].notna()]
+    grouped = df.groupby(["topic_id", "paper_id"])["effective"].sum()
+    out: dict[str, dict[str, float]] = {}
+    for (topic_id, paper_id), marks in grouped.items():
+        out.setdefault(str(topic_id), {})[str(paper_id)] = round(float(marks), 2)
+    return out
+
+
+def paper_columns(questions: pd.DataFrame, exam_types: dict[str, str]) -> list[dict]:
+    """Papers in time order, labelled for the heatmap columns."""
+    papers = _papers(questions)
+    return [
+        {"id": pid, "year": int(row["year"]), "exam_type": exam_types.get(pid, ""),
+         "label": f"{int(row['year'])} {exam_types.get(pid, '')}".strip()}
+        for pid, row in papers.iterrows()
+    ]  # fmt: skip
+
+
 def untagged_count(questions: pd.DataFrame) -> int:
     return int(questions["topic_id"].isna().sum())
 
