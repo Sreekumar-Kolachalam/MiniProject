@@ -1,0 +1,195 @@
+"use client";
+
+import { useActionState, useState, type FormEvent, type ReactNode } from "react";
+
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import {
+  SEMESTERS,
+  subjectsFor,
+  validateOnboarding,
+  type FieldErrors,
+  type OnboardingField,
+  type OnboardingOptions,
+} from "@/lib/onboarding";
+
+import type { OnboardingState } from "./actions";
+
+type Values = Record<OnboardingField, string>;
+
+type Props = {
+  options: OnboardingOptions;
+  initial?: Partial<Values>;
+  action: (state: OnboardingState, formData: FormData) => Promise<OnboardingState>;
+};
+
+const selectClass =
+  "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive disabled:opacity-50";
+
+export function OnboardingForm({ options, initial, action }: Props) {
+  const [state, formAction, pending] = useActionState(action, {});
+  const [values, setValues] = useState<Values>({
+    universityId: initial?.universityId ?? "",
+    collegeId: initial?.collegeId ?? "",
+    branch: initial?.branch ?? "",
+    semester: initial?.semester ?? "",
+  });
+  const [clientErrors, setClientErrors] = useState<FieldErrors>({});
+  const errors = { ...state.errors, ...clientErrors };
+
+  const colleges = options.colleges.filter((c) => c.university_id === values.universityId);
+  const programs = options.programs.filter((p) => p.university_id === values.universityId);
+  const semester = Number(values.semester);
+  const subjects =
+    values.universityId && values.branch && semester
+      ? subjectsFor(options.subjects, values.universityId, values.branch, semester)
+      : [];
+
+  function change(field: OnboardingField, value: string) {
+    setClientErrors((e) => ({ ...e, [field]: undefined }));
+    setValues((v) =>
+      field === "universityId"
+        ? { ...v, universityId: value, collegeId: "", branch: "" }
+        : { ...v, [field]: value },
+    );
+  }
+
+  function checkBeforeSubmit(event: FormEvent<HTMLFormElement>) {
+    const result = validateOnboarding(values);
+    if (!result.ok) {
+      event.preventDefault();
+      setClientErrors(result.errors);
+    }
+  }
+
+  return (
+    <form action={formAction} onSubmit={checkBeforeSubmit} noValidate className="flex flex-col gap-4">
+      <Field id="universityId" label="University" error={errors.universityId}>
+        <select
+          id="universityId"
+          name="universityId"
+          className={selectClass}
+          value={values.universityId}
+          aria-invalid={Boolean(errors.universityId)}
+          onChange={(e) => change("universityId", e.target.value)}
+        >
+          <option value="">Choose university</option>
+          {options.universities.map((u) => (
+            <option key={u.id} value={u.id}>
+              {u.name} ({u.short_name})
+            </option>
+          ))}
+        </select>
+      </Field>
+
+      <Field id="collegeId" label="College" error={errors.collegeId}>
+        <select
+          id="collegeId"
+          name="collegeId"
+          className={selectClass}
+          value={values.collegeId}
+          disabled={!values.universityId}
+          aria-invalid={Boolean(errors.collegeId)}
+          onChange={(e) => change("collegeId", e.target.value)}
+        >
+          <option value="">Choose college</option>
+          {colleges.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+      </Field>
+
+      <div className="grid grid-cols-2 gap-3">
+        <Field id="branch" label="Branch" error={errors.branch}>
+          <select
+            id="branch"
+            name="branch"
+            className={selectClass}
+            value={values.branch}
+            disabled={!values.universityId}
+            aria-invalid={Boolean(errors.branch)}
+            onChange={(e) => change("branch", e.target.value)}
+          >
+            <option value="">Choose branch</option>
+            {programs.map((p) => (
+              <option key={p.id} value={p.code}>
+                {p.code}
+              </option>
+            ))}
+          </select>
+        </Field>
+
+        <Field id="semester" label="Semester" error={errors.semester}>
+          <select
+            id="semester"
+            name="semester"
+            className={selectClass}
+            value={values.semester}
+            aria-invalid={Boolean(errors.semester)}
+            onChange={(e) => change("semester", e.target.value)}
+          >
+            <option value="">Choose</option>
+            {SEMESTERS.map((s) => (
+              <option key={s} value={s}>
+                Sem {s}
+              </option>
+            ))}
+          </select>
+        </Field>
+      </div>
+
+      {subjects.length > 0 && (
+        <section aria-label="Your subjects" className="rounded-lg border p-3 text-sm">
+          <p className="mb-2 font-medium">Your subjects this semester</p>
+          <ul className="space-y-1">
+            {subjects.map((s) => (
+              <li key={s.id}>
+                <span className="font-mono">{s.code}</span> {s.name}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {values.semester && values.branch && subjects.length === 0 && (
+        <p className="text-sm text-muted-foreground">
+          We don&apos;t have subjects for this semester yet. You can still continue.
+        </p>
+      )}
+
+      {state.message && (
+        <p role="alert" className="text-sm text-destructive">
+          {state.message}
+        </p>
+      )}
+      <Button type="submit" size="lg" disabled={pending}>
+        {pending ? "Saving…" : "Save and continue"}
+      </Button>
+    </form>
+  );
+}
+
+function Field({
+  id,
+  label,
+  error,
+  children,
+}: {
+  id: string;
+  label: string;
+  error?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      {children}
+      {error && (
+        <p id={`${id}-error`} role="alert" className="text-xs text-destructive">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}

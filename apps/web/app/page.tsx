@@ -1,3 +1,6 @@
+import Link from "next/link";
+
+import { buttonVariants } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -18,8 +21,10 @@ export default function Home() {
             plan for the time you have.
           </CardDescription>
         </CardHeader>
-        <CardContent className="text-muted-foreground">
-          Login and onboarding arrive in the next step.
+        <CardContent>
+          <Link href="/login" className={buttonVariants({ size: "lg" })}>
+            Get started
+          </Link>
         </CardContent>
       </Card>
     </main>
