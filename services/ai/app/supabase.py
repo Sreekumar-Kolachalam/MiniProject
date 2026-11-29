@@ -1,10 +1,16 @@
-"""Minimal Supabase calls over httpx (Auth + PostgREST), made as the calling user."""
+"""Minimal Supabase calls over httpx.
+
+User calls send the caller's token (row-level security applies).
+Service calls use the service-role key and run only inside this server.
+"""
 
 from typing import Any
 
 import httpx
 
 from .config import Settings
+
+PAPERS_BUCKET = "papers"
 
 
 class SupabaseError(Exception):
@@ -15,17 +21,32 @@ class Supabase:
     def __init__(self, settings: Settings, client: httpx.AsyncClient) -> None:
         self._settings = settings
         self._client = client
+        self._url = settings.supabase_url
 
-    def _headers(self, access_token: str) -> dict[str, str]:
+    # -- headers -------------------------------------------------------------
+    def _user_headers(self, access_token: str) -> dict[str, str]:
         return {
             "apikey": self._settings.supabase_anon_key,
             "Authorization": f"Bearer {access_token}",
         }
 
+    def _service_headers(self) -> dict[str, str]:
+        key = self._settings.supabase_service_role_key
+        if not key:
+            raise SupabaseError("SUPABASE_SERVICE_ROLE_KEY is not set")
+        return {"apikey": key, "Authorization": f"Bearer {key}"}
+
+    @staticmethod
+    def _check(response: httpx.Response, what: str) -> httpx.Response:
+        if response.status_code >= 400:
+            raise SupabaseError(f"{what} failed with status {response.status_code}")
+        return response
+
+    # -- auth / profile (as the user) ----------------------------------------
     async def get_user(self, access_token: str) -> dict[str, Any] | None:
         """Ask Supabase Auth who owns this token. None if the token is invalid or expired."""
         response = await self._client.get(
-            f"{self._settings.supabase_url}/auth/v1/user", headers=self._headers(access_token)
+            f"{self._url}/auth/v1/user", headers=self._user_headers(access_token)
         )
         if response.status_code == 200:
             return response.json()
@@ -33,17 +54,75 @@ class Supabase:
             return None
         raise SupabaseError(f"auth check failed with status {response.status_code}")
 
-    async def get_profile(self, access_token: str, user_id: str) -> dict[str, Any] | None:
-        """Read the user's profile with their own token, so row-level security applies."""
+    async def select_as_user(
+        self, access_token: str, table: str, params: dict[str, str]
+    ) -> list[dict[str, Any]]:
         response = await self._client.get(
-            f"{self._settings.supabase_url}/rest/v1/profiles",
-            headers=self._headers(access_token),
-            params={
+            f"{self._url}/rest/v1/{table}", headers=self._user_headers(access_token), params=params
+        )
+        return self._check(response, f"read {table}").json()
+
+    async def get_profile(self, access_token: str, user_id: str) -> dict[str, Any] | None:
+        rows = await self.select_as_user(
+            access_token,
+            "profiles",
+            {
                 "id": f"eq.{user_id}",
                 "select": "id,name,role,branch,semester,reputation,college:colleges(id,name)",
             },
         )
-        if response.status_code != 200:
-            raise SupabaseError(f"profile read failed with status {response.status_code}")
-        rows = response.json()
         return rows[0] if rows else None
+
+    # -- service role ----------------------------------------------------------
+    async def select_as_service(self, table: str, params: dict[str, str]) -> list[dict[str, Any]]:
+        response = await self._client.get(
+            f"{self._url}/rest/v1/{table}", headers=self._service_headers(), params=params
+        )
+        return self._check(response, f"read {table}").json()
+
+    async def update_as_service(
+        self, table: str, match: dict[str, str], values: dict[str, Any]
+    ) -> None:
+        response = await self._client.patch(
+            f"{self._url}/rest/v1/{table}",
+            headers={**self._service_headers(), "Prefer": "return=minimal"},
+            params=match,
+            json=values,
+        )
+        self._check(response, f"update {table}")
+
+    async def _rpc(self, function: str, params: dict[str, Any]) -> httpx.Response:
+        response = await self._client.post(
+            f"{self._url}/rest/v1/rpc/{function}", headers=self._service_headers(), json=params
+        )
+        return self._check(response, f"rpc {function}")
+
+    async def rpc_rows(self, function: str, params: dict[str, Any]) -> list[dict[str, Any]]:
+        """Call a function that returns rows (setof / table)."""
+        return (await self._rpc(function, params)).json()
+
+    async def rpc_scalar(self, function: str, params: dict[str, Any]) -> str | None:
+        """Call a function that returns one value (or void)."""
+        response = await self._rpc(function, params)
+        return response.json() if response.content else None
+
+    async def download(self, path: str, max_bytes: int) -> bytes | None:
+        """Download papers/<path>. None if missing. Stops reading after max_bytes + 1."""
+        url = f"{self._url}/storage/v1/object/{PAPERS_BUCKET}/{path}"
+        async with self._client.stream("GET", url, headers=self._service_headers()) as response:
+            if response.status_code in (400, 404):
+                return None
+            self._check(response, "download")
+            data = bytearray()
+            async for chunk in response.aiter_bytes():
+                data += chunk
+                if len(data) > max_bytes:
+                    break
+            return bytes(data)
+
+    async def delete_object(self, path: str) -> None:
+        response = await self._client.delete(
+            f"{self._url}/storage/v1/object/{PAPERS_BUCKET}/{path}", headers=self._service_headers()
+        )
+        if response.status_code not in (200, 204, 400, 404):
+            self._check(response, "delete")

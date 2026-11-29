@@ -46,6 +46,7 @@ def make_client() -> Callable[..., TestClient]:
         settings = Settings(
             supabase_url=SUPABASE_URL,
             supabase_anon_key="anon",
+            supabase_service_role_key="service-key",
             allowed_origins=[WEB_ORIGIN],
         )
 

@@ -85,9 +85,9 @@ insert into public.notifications (user_id, type) values
 
 -- Papers: B has one shared and one private; C has one private.
 insert into public.papers (id, subject_id, year, exam_type, file_path, file_hash, uploader_id, visibility) values
-  ('bbbbbbbb-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-000000000004', 2024, 'SEE', 'b/shared.pdf',  'hash-b-shared',  'bbbbbbbb-0000-0000-0000-00000000000b', 'shared'),
-  ('bbbbbbbb-0000-0000-0000-0000000000f2', '00000000-0000-0000-0000-000000000004', 2024, 'SEE', 'b/private.pdf', 'hash-b-private', 'bbbbbbbb-0000-0000-0000-00000000000b', 'private'),
-  ('cccccccc-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-000000000004', 2023, 'SEE', 'c/private.pdf', 'hash-c-private', 'cccccccc-0000-0000-0000-00000000000c', 'private');
+  ('bbbbbbbb-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-000000000004', 2024, 'regular', 'b/shared.pdf',  'hash-b-shared',  'bbbbbbbb-0000-0000-0000-00000000000b', 'shared'),
+  ('bbbbbbbb-0000-0000-0000-0000000000f2', '00000000-0000-0000-0000-000000000004', 2024, 'regular', 'b/private.pdf', 'hash-b-private', 'bbbbbbbb-0000-0000-0000-00000000000b', 'private'),
+  ('cccccccc-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-000000000004', 2023, 'regular', 'c/private.pdf', 'hash-c-private', 'cccccccc-0000-0000-0000-00000000000c', 'private');
 
 insert into public.questions (paper_id, q_no, text) values
   ('bbbbbbbb-0000-0000-0000-0000000000f1', '1a', 'shared question'),

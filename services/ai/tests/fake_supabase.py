@@ -1,0 +1,114 @@
+"""An in-memory stand-in for the bits of Supabase the service uses."""
+
+import json
+from dataclasses import dataclass, field
+from typing import Any
+
+import httpx
+
+GOOD_TOKEN = "good-token"
+SERVICE_KEY = "service-key"
+USER_ID = "aaaaaaaa-0000-0000-0000-00000000000a"
+SUBJECT_ID = "00000000-0000-0000-0000-000000000004"
+
+
+@dataclass
+class FakeSupabase:
+    objects: dict[str, bytes] = field(default_factory=dict)
+    papers: dict[str, dict[str, Any]] = field(default_factory=dict)  # id -> row
+    jobs: list[dict[str, Any]] = field(default_factory=list)
+    visible_papers: set[str] = field(default_factory=set)  # what RLS lets the user see
+    deleted: list[str] = field(default_factory=list)
+    rpc_calls: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
+    patches: list[tuple[str, dict[str, str], dict[str, Any]]] = field(default_factory=list)
+    claimable: list[dict[str, Any]] = field(default_factory=list)
+    fail_job_result: str = "queued"
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        token = request.headers.get("authorization", "").removeprefix("Bearer ")
+        is_service = token == SERVICE_KEY
+
+        if path == "/auth/v1/user":
+            if token == GOOD_TOKEN:
+                return httpx.Response(200, json={"id": USER_ID, "email": "a@studypilot.test"})
+            return httpx.Response(401)
+
+        if path.startswith("/storage/v1/object/papers/"):
+            if not is_service:
+                return httpx.Response(403)
+            key = path.removeprefix("/storage/v1/object/papers/")
+            if request.method == "DELETE":
+                self.deleted.append(key)
+                self.objects.pop(key, None)
+                return httpx.Response(200)
+            if key not in self.objects:
+                return httpx.Response(400, json={"error": "not_found"})
+            return httpx.Response(200, content=self.objects[key])
+
+        if path.startswith("/rest/v1/rpc/"):
+            if not is_service:
+                return httpx.Response(403)
+            name = path.removeprefix("/rest/v1/rpc/")
+            params = json.loads(request.content)
+            self.rpc_calls.append((name, params))
+            return self._rpc(name, params)
+
+        if path.startswith("/rest/v1/"):
+            table = path.removeprefix("/rest/v1/")
+            if request.method == "PATCH":
+                self.patches.append((table, dict(request.url.params), json.loads(request.content)))
+                return httpx.Response(204)
+            return httpx.Response(200, json=self._select(table, request, is_service))
+
+        return httpx.Response(404)
+
+    def _select(self, table: str, request: httpx.Request, is_service: bool) -> list[dict[str, Any]]:
+        wanted = request.url.params.get("id", "").removeprefix("eq.")
+        if table == "subjects":
+            return [{"id": wanted}] if wanted == SUBJECT_ID else []
+        if table == "papers":
+            visible = is_service or wanted in self.visible_papers
+            row = self.papers.get(wanted)
+            return [row] if row and visible else []
+        if table == "jobs" and is_service:
+            target = request.url.params.get("target_id", "").removeprefix("eq.")
+            return [j for j in self.jobs if j["target_id"] == target][:1]
+        return []
+
+    def _rpc(self, name: str, params: dict[str, Any]) -> httpx.Response:
+        if name == "register_paper":
+            existing = next(
+                (p for p in self.papers.values() if p["file_hash"] == params["p_file_hash"]), None
+            )
+            if existing:
+                return httpx.Response(
+                    200,
+                    json=[
+                        {
+                            "paper_id": existing["id"],
+                            "status": existing["status"],
+                            "duplicate": True,
+                        }
+                    ],
+                )
+            paper_id = f"00000000-0000-0000-0000-{len(self.papers) + 1:012d}"
+            self.papers[paper_id] = {
+                "id": paper_id,
+                "status": "queued",
+                "status_reason": None,
+                "file_hash": params["p_file_hash"],
+            }
+            self.jobs.append(
+                {"target_id": paper_id, "status": "queued", "attempts": 0, "error": None}
+            )
+            return httpx.Response(
+                200, json=[{"paper_id": paper_id, "status": "queued", "duplicate": False}]
+            )
+        if name == "claim_job":
+            return httpx.Response(200, json=[self.claimable.pop(0)] if self.claimable else [])
+        if name == "finish_job":
+            return httpx.Response(204)
+        if name == "fail_job":
+            return httpx.Response(200, json=self.fail_job_result)
+        return httpx.Response(404)

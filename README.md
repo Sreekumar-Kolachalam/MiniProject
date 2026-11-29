@@ -28,6 +28,8 @@ Node.js 20+ (LTS), Python 3.11+, Git, Docker Desktop, Supabase CLI
 supabase start          # needs Docker running; prints the local URL and keys
 supabase db reset       # applies supabase/migrations and supabase/seed.sql
 psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -f supabase/tests/rls_isolation.sql
+psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -f supabase/tests/job_queue.sql
+supabase/tests/job_lock_concurrency.sh   # two workers, SKIP LOCKED
 ```
 Studio (to browse data): http://127.0.0.1:54323
 
@@ -47,6 +49,7 @@ python3 -m venv .venv
 .venv/bin/pip install -r requirements-dev.txt
 cp .env.example .env            # server-only secrets live here
 .venv/bin/uvicorn app.main:app --reload    # http://127.0.0.1:8000/health
+.venv/bin/python -m app.worker             # background jobs (second terminal)
 ```
 Checks: `.venv/bin/ruff check .`, `.venv/bin/ruff format --check .`, `.venv/bin/pytest`.
 
@@ -70,6 +73,7 @@ Two services, one Supabase project. Do these in order.
 2. Set the environment variables: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `ALLOWED_ORIGINS` (your Vercel URL, comma-separated if more than one).
 3. Check: `https://<render-app>.onrender.com/health` returns `{"status":"ok",...}` and `/me` without a token returns 401.
    The free plan sleeps when idle; the first request after a while takes ~1 minute.
+4. The worker (`python -m app.worker`) needs a second Render service of type "Background Worker" with the same image and env vars (start command `python -m app.worker`). Render's background workers are paid; until then you can run the worker on your own machine against the dev project.
 
 ### 3. Web app on Vercel
 1. Vercel > Add New > Project > this repo, **Root Directory = `apps/web`** (framework: Next.js).

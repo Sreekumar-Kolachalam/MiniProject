@@ -3,8 +3,8 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
-import { Button } from "@/components/ui/button";
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { Subject } from "@/lib/onboarding";
 import { createClient } from "@/lib/supabase/server";
 
@@ -89,6 +89,14 @@ async function DashboardContent() {
                   {s.scheme_year} scheme · analysis and plan coming soon
                 </CardDescription>
               </CardHeader>
+              <CardContent>
+                <Link
+                  href={`/subjects/${s.id}/upload`}
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                >
+                  Upload a paper
+                </Link>
+              </CardContent>
             </Card>
           </li>
         ))}

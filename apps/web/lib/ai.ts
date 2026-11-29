@@ -43,11 +43,86 @@ export async function aiRequest<T>(
 
   const response = await fetchImpl(`${aiBaseUrl()}${path}`, { ...init, headers });
   if (!response.ok) {
-    throw new AiServiceError(`AI service ${path} failed (${response.status})`, response.status);
+    throw new AiServiceError(await errorMessage(response, path), response.status);
   }
   return schema.parse(await response.json());
 }
 
+/** FastAPI puts a readable message in `detail`; fall back to the status code. */
+async function errorMessage(response: Response, path: string): Promise<string> {
+  try {
+    const body: unknown = await response.json();
+    if (body && typeof body === "object" && "detail" in body && typeof body.detail === "string") {
+      return body.detail;
+    }
+  } catch {
+    // not JSON
+  }
+  return `AI service ${path} failed (${response.status})`;
+}
+
 export function getMe(accessToken: string, fetchImpl: typeof fetch = fetch): Promise<Me> {
   return aiRequest("/me", accessToken, meSchema, { method: "GET" }, fetchImpl);
+}
+
+// -- papers ---------------------------------------------------------------------
+export const paperStatusValues = ["queued", "processing", "done", "failed", "review"] as const;
+export type PaperStatus = (typeof paperStatusValues)[number];
+
+export const registeredSchema = z.object({
+  paper_id: z.string(),
+  status: z.enum(paperStatusValues),
+  duplicate: z.boolean(),
+});
+export type Registered = z.infer<typeof registeredSchema>;
+
+export const paperStatusSchema = z.object({
+  paper_id: z.string(),
+  status: z.enum(paperStatusValues),
+  reason: z.string().nullable(),
+  job: z
+    .object({ status: z.string(), attempts: z.number().int(), error: z.string().nullable() })
+    .nullable(),
+});
+export type PaperStatusInfo = z.infer<typeof paperStatusSchema>;
+
+export type RegisterPaperBody = {
+  subject_id: string;
+  year: number;
+  exam_type: "regular" | "makeup" | "model";
+  share: boolean;
+  file_path: string;
+};
+
+export function registerPaper(
+  accessToken: string,
+  body: RegisterPaperBody,
+  fetchImpl: typeof fetch = fetch,
+): Promise<Registered> {
+  return aiRequest(
+    "/papers",
+    accessToken,
+    registeredSchema,
+    { method: "POST", body: JSON.stringify(body) },
+    fetchImpl,
+  );
+}
+
+export function getPaperStatus(
+  accessToken: string,
+  paperId: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<PaperStatusInfo> {
+  return aiRequest(
+    `/papers/${encodeURIComponent(paperId)}/status`,
+    accessToken,
+    paperStatusSchema,
+    { method: "GET" },
+    fetchImpl,
+  );
+}
+
+/** A status that will not change any more without someone acting. */
+export function isFinalStatus(status: PaperStatus): boolean {
+  return status === "done" || status === "failed" || status === "review";
 }

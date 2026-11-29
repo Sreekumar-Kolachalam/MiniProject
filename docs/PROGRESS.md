@@ -10,7 +10,7 @@ Last updated: 2026-11-29.
 | 0.3 | Database schema and security rules | done | `supabase db reset` works; 27/27 RLS checks pass on local Supabase. You verify: seed in Studio (needs Docker file sharing, see notes). |
 | 0.4 | Login and onboarding | done | Magic link → onboarding → BCS501 on dashboard works locally; refresh keeps login. Google button built; needs your Google OAuth setup to work. |
 | 0.5 | Connect the AI service and deploy both | blocked | Code done and verified locally (web → AI → Supabase works, no token = 401). Waiting for your Supabase dev project, Render and Vercel setup to go live. |
-| 1.1 | Upload, storage and job queue | todo | |
+| 1.1 | Upload, storage and job queue | done | Same PDF twice = one paper; queued → processing → done (stub) shown live. Checked in the browser on local Supabase. |
 | 1.2 | Text extraction and question splitting | todo | |
 | 1.3 | Topic tagging and review queue | todo | |
 | 1.4 | OCR for scanned papers | todo | |
@@ -135,3 +135,33 @@ Last updated: 2026-11-29.
 - The service-role key is loaded but not used yet (first use: background jobs in 1.1).
 
 **In simple words:** The web app and the AI service can now talk to each other safely. When the dashboard calls the AI service, it sends the student's login token; the AI service checks that token with Supabase and refuses anyone without a valid one (401). It then reads the student's profile using their own token, so the database's security rules still apply. We also packaged the AI service as a Docker image and wrote the settings for Render and Vercel so it can go live.
+
+### 1.1 Upload, storage and job queue
+**Plan**
+1. Migration: private `papers` storage bucket (15 MB, PDF/JPG/PNG) with upload rules; `papers.status_reason`; `exam_type` limited to regular/makeup/model; `paper_uploads` (who uploaded which paper, so a duplicate upload links the user to the existing paper); job columns `run_after`, `locked_at`, `locked_by`, `max_attempts`.
+2. SQL functions for the service role only: `register_paper` (one atomic step: dedupe by hash, else insert paper `queued` + `ingest_paper` job), `claim_job` (`SELECT … FOR UPDATE SKIP LOCKED`, also re-queues stale locks), `finish_job` / `fail_job` (retry up to 3 times with back-off, then `failed`). The worker reaches them through Supabase's REST API with the service-role key (no new Python dependency).
+3. AI service: `POST /papers` downloads the uploaded file with the service role, checks size and real file type (magic bytes), recomputes SHA-256 and checks it matches the path, then calls `register_paper`. `GET /papers/{id}/status` returns status, reason and job errors (only if the caller can see the paper under RLS).
+4. Worker `python -m app.worker`: polls every few seconds, claims one job, runs its handler (`ingest_paper` is a stub: processing -> done), records errors.
+5. Web: `/subjects/[id]/upload` (file, year, exam type, share toggle on by default); the browser hashes the file, uploads to `papers/<subject_id>/<sha256>.<ext>`, calls `POST /papers`, then shows a live status badge.
+6. Tests: hashing + file-type sniffing (Python), dedupe + job lock + retries (SQL, incl. a two-session SKIP LOCKED test), worker loop, upload form validation (web).
+
+**Built**
+- Migration `20261129000003_uploads_and_jobs.sql`: private `papers` bucket (15 MB, PDF/JPG/PNG) + upload policy (only into `papers/<real subject id>/…`; students can't list or read files); `papers.status_reason`; `exam_type` ∈ regular/makeup/model; `paper_uploads` (duplicate uploaders are linked and can read the paper); job columns `run_after`, `locked_at`, `locked_by`, `max_attempts`; service-role-only functions `register_paper`, `claim_job` (SKIP LOCKED + stale-lock recovery), `finish_job`, `fail_job` (retry after 10 s × attempts, give up after 3).
+- AI service: `app/files.py` (magic-byte type check, SHA-256, path format), `POST /papers` (downloads the upload with the service role, checks size/type/hash, deletes bad files, registers), `GET /papers/{id}/status` (RLS-checked, includes last job error), `app/worker.py` (`python -m app.worker`, polls every 3 s, handler registry, `ingest_paper` stub, marks the paper failed after the last attempt).
+- Web: `/subjects/[id]/upload` (file, year, exam type, "share with my course" on by default, copyright note), browser hashes the file and uploads to `<subject>/<sha256>.<ext>`, "already exists" from storage is treated as a duplicate; `PaperStatusBadge` polls every 2 s until done/failed/review; "Upload a paper" button on each subject card.
+- Tests: SQL `job_queue.sql` (31 checks: dedupe, links, claim order, retries, give-up, stale lock, storage policy, permissions), `job_lock_concurrency.sh` (two real sessions: different jobs, no waiting); AI 52 tests (+33: file checks, POST /papers incl. dedupe/type/hash/size/path/401, status, worker); web 50 tests (+18: upload helpers, form, status badge).
+
+**Checks**
+- ✅ Uploading the same PDF twice (second time under a different file name) creates one paper, one job, one stored file; the second upload says "We already had this paper…".
+- ✅ Upload shows Queued → Processing → Done (stub) live in the browser.
+- ✅ No token → 401 on `POST /papers` and `GET /papers/{id}/status`.
+- ✅ All lint/tests/build for web and AI; RLS + job-queue SQL tests on local Supabase.
+
+**Weak**
+- The worker needs a host: Render background workers are paid (see README); for now run it locally.
+- SQL tests run locally only; CI doesn't start Supabase yet.
+- A duplicate of someone else's *private* paper links you to it (you have the same file anyway) but doesn't make it shared. Changing that is a product decision.
+- The web app checks size/type before upload, but Storage accepts the bytes first; the AI service then deletes bad files. A user could still fill storage with junk until rate limits arrive (Step 4.1).
+- Bugs found and fixed while testing: the storage policy compared against the *subject's* name instead of the file name (uploads were blocked).
+
+**In simple words:** Students can now upload a past paper for a subject. The browser works out a fingerprint (SHA-256) of the file, so the same paper is only ever stored once, even with a different file name. The AI service double-checks the file is really a PDF or image, then puts a job in a queue. A separate worker program picks jobs from the queue one at a time (several workers can run safely), and the page shows the status changing live. Right now the job just marks the paper "done". Reading the questions out of it is Step 1.2.

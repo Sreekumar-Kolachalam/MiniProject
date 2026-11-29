@@ -49,10 +49,11 @@ prototype/           Streamlit prototype. DO NOT CHANGE. Reuse its logic by port
 
 ## Commands
 - Web: `cd apps/web && npm run dev | lint | typecheck | test | build`
-- AI: `cd services/ai && .venv/bin/uvicorn app.main:app --reload`, `.venv/bin/ruff check .`,
+- AI: `cd services/ai && .venv/bin/uvicorn app.main:app --reload`, worker `.venv/bin/python -m app.worker`, `.venv/bin/ruff check .`,
   `.venv/bin/ruff format --check .`, `.venv/bin/pytest`
 - DB: `supabase start`, `supabase db reset`, then
   `psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -f supabase/tests/rls_isolation.sql`
+  (also `job_queue.sql` and `job_lock_concurrency.sh` in `supabase/tests/`)
 
 ## Allowed dependencies (install without asking)
 - **Web runtime:** next, react, react-dom, tailwindcss, shadcn/ui (and the packages its CLI adds:
