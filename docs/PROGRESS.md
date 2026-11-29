@@ -11,7 +11,7 @@ Last updated: 2026-11-29.
 | 0.4 | Login and onboarding | done | Magic link → onboarding → BCS501 on dashboard works locally; refresh keeps login. Google button built; needs your Google OAuth setup to work. |
 | 0.5 | Connect the AI service and deploy both | blocked | Code done and verified locally (web → AI → Supabase works, no token = 401). Waiting for your Supabase dev project, Render and Vercel setup to go live. |
 | 1.1 | Upload, storage and job queue | done | Same PDF twice = one paper; queued → processing → done (stub) shown live. Checked in the browser on local Supabase. |
-| 1.2 | Text extraction and question splitting | blocked | Waiting for you to check the 5 draft gold files in services/ai/tests/gold/ (see its README). |
+| 1.2 | Text extraction and question splitting | in progress | Gold set verified by the project lead (2026-11-29). |
 | 1.3 | Topic tagging and review queue | todo | |
 | 1.4 | OCR for scanned papers | todo | |
 | 2.1 | Topic-level analysis | todo | |
@@ -167,4 +167,14 @@ Last updated: 2026-11-29.
 **In simple words:** Students can now upload a past paper for a subject. The browser works out a fingerprint (SHA-256) of the file, so the same paper is only ever stored once, even with a different file name. The AI service double-checks the file is really a PDF or image, then puts a job in a queue. A separate worker program picks jobs from the queue one at a time (several workers can run safely), and the page shows the status changing live. Right now the job just marks the paper "done". Reading the questions out of it is Step 1.2.
 
 ### 1.2 Text extraction and question splitting
-- **Blocked on you:** the gold set. Drafts for all 5 BCS501 papers are in `services/ai/tests/gold/` (109 sub-questions, made by the prototype parser, every main question = 20 marks). Each is `"verified": false` until a person checks it against the PDF (`services/ai/tests/gold/README.md` says how). The gold-set test will skip unverified files, so 1.2 can't be marked done on unchecked drafts.
+- Gold set: the 5 files were marked verified by the project lead on 2026-11-29 with no corrections.
+- ~~Blocked on you:~~ the gold set. Drafts for all 5 BCS501 papers are in `services/ai/tests/gold/` (109 sub-questions, made by the prototype parser, every main question = 20 marks). Each is `"verified": false` until a person checks it against the PDF (`services/ai/tests/gold/README.md` says how). The gold-set test will skip unverified files, so 1.2 can't be marked done on unchecked drafts.
+
+**Plan**
+1. `app/ingest/extract.py`: PyMuPDF text per page; a PDF with very little text per page counts as scanned → paper goes to `review` with reason "needs OCR". JPG/PNG uploads also go to review (OCR is Step 1.4).
+2. `app/ingest/formats/vtu.py`: port the prototype splitter (`Module – N`, `Q.1`…`Q.10`, sub-parts a/b/c, marks on their own line) with all regexes in one `PATTERNS` dict; `formats/__init__.py` picks the rules by university, so other universities are new files.
+3. OR handling: VTU pairs Q1/Q2, Q3/Q4, … per module: both sides stored with `is_or_alternative = true` and a shared `or_group` ("Q1/Q2").
+4. `app/ingest/validate.py`: every main question's parts must add up to 20, every part needs marks and text, each OR pair must be complete. Any problem → status `review` with the reasons.
+5. `app/ingest/pipeline.py`: the real `ingest_paper` job (download, extract, split, validate, replace the paper's questions, set status). No tagging yet.
+6. `tests/test_gold.py`: run the parser on the 5 real PDFs and compare with the verified gold files (100% required); `scripts/eval_parser.py` prints accuracy per paper.
+7. Unit tests for extract (scanned detection), the VTU rules (ported prototype tests), validation and the pipeline.

@@ -3,9 +3,9 @@
   "source": "prototype/papers/BCS501-dec-2025-jan-2026.pdf",
   "university": "VTU",
   "subject": "BCS501",
-  "verified": false,
-  "verified_by": null,
-  "notes": "DRAFT from the prototype parser. Check every question against the PDF, then set verified=true and verified_by.",
+  "verified": true,
+  "verified_by": "project lead",
+  "notes": "Made from the prototype parser output; checked against the PDF by the project lead on 2026-11-29. No corrections were needed.",
   "main_question_total": 20,
   "questions": [
     {
