@@ -229,3 +229,57 @@ def test_ask_needs_a_college_and_a_login(make_client, fake) -> None:
         "/assistant/ask", json={"question": "Who is the principal?"}, headers=AUTH
     )
     assert response.status_code == 400
+
+
+# -- tuning pass (follow-up): stems, synonyms, branches, ranking ----------------------
+
+
+def test_stems_fold_common_endings() -> None:
+    from app.assistant.answer import stem  # noqa: PLC0415
+
+    assert stem("examinations") == stem("exams") == "exam"
+    assert stem("books") == "book" and stem("placements") == "placement"
+
+
+def test_coverage_matches_word_forms_and_synonyms() -> None:
+    assert coverage("How long to apply for revaluation?", "Applications for revaluation") == 2 / 3
+    assert coverage("What are the office timings?", "The office is open from 9:30 AM") == 1.0
+    assert coverage("When do exams start?", "Examinations begin on 14 December") == 1.0
+
+
+def test_short_words_do_not_prefix_match() -> None:
+    assert coverage("Any exam rules?", "An example of the rules") == 0.5  # 'exam' != 'example'
+
+
+def test_a_question_about_one_branch_is_not_answered_from_another() -> None:
+    cse = hit("The head of the Computer Science and Engineering department is Dr. Kavya Shetty.")
+    assert not is_relevant("Who is the head of the mechanical engineering department?", cse)
+    assert is_relevant("Who is the head of the CSE department?", cse)
+    assert is_relevant("Who is the head of the department?", cse)  # no branch named
+
+
+def test_the_answer_sentence_prefers_rare_words() -> None:
+    text = (
+        "The placement cell is in Block C. Students become eligible for placements in the 7th "
+        "semester. A minimum CGPA of 6.0 is required for most placement drives."
+    )
+    assert best_sentences("What CGPA is needed for placements?", text, keep=1).startswith(
+        "A minimum CGPA"
+    )
+
+
+def test_hits_covering_more_of_the_question_rank_first() -> None:
+    hostel = {
+        **PRINCIPAL,
+        "title": "Hostel",
+        "text": "The hostel fee is 95,000 rupees.",
+        "similarity": 0.4,
+    }
+    exams = {
+        **PRINCIPAL,
+        "title": "Exams",
+        "text": "The revaluation fee is 400 rupees per course.",
+        "similarity": 0.1,
+    }
+    result, _ = run_ask([hostel, exams], "What is the revaluation fee?")
+    assert "400 rupees" in result.answer and result.sources[0]["title"] == "Exams"

@@ -11,7 +11,7 @@ from ..llm.providers import Provider
 from ..privacy import redact
 from ..supabase import Supabase
 from ..tagging.embedder import default_embedder
-from .answer import Hit, best_sentences, dont_know, is_relevant
+from .answer import Hit, best_sentences, dont_know, is_relevant, rank_key
 from .chunking import split_chunks
 
 MAX_SOURCES = 3
@@ -34,6 +34,7 @@ def to_hit(row: dict[str, Any]) -> Hit:
         source_url=row.get("source_url"),
         last_updated=str(row["last_updated"]),
         similarity=float(row.get("similarity") or 0),
+        score=float(row.get("fts_rank") or 0) + float(row.get("similarity") or 0),
     )
 
 
@@ -61,7 +62,8 @@ async def find_hits(search: Search, college_id: str, question: str) -> list[Hit]
             "p_limit": 8,
         }
     )
-    return [h for h in map(to_hit, rows) if is_relevant(question, h)][:MAX_SOURCES]
+    relevant = [h for h in map(to_hit, rows) if is_relevant(question, h)]
+    return sorted(relevant, key=lambda h: rank_key(question, h))[:MAX_SOURCES]
 
 
 async def ai_answer(

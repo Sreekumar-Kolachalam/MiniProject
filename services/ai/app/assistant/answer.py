@@ -33,6 +33,7 @@ class Hit:
     source_url: str | None
     last_updated: str
     similarity: float
+    score: float = 0.0  # full-text rank + similarity from kb_search
 
 
 def key_words(question: str) -> list[str]:
@@ -40,24 +41,99 @@ def key_words(question: str) -> list[str]:
     return [w for w in dict.fromkeys(words) if w not in STOPWORDS and len(w) > 1]
 
 
-def _stem(word: str) -> str:
-    return word[:-1] if len(word) > 3 and word.endswith("s") else word
+_SUFFIXES = (
+    "inations",
+    "ination",
+    "ations",
+    "ation",
+    "ings",
+    "ing",
+    "ions",
+    "ion",
+    "ies",
+    "ied",
+    "ed",
+    "es",
+    "s",
+    "ly",
+)
+# Words students use for things documents say differently (kept small and generic).
+SYNONYMS = {
+    "timings": ("open", "hours", "time"),
+    "timing": ("open", "hours", "time"),
+    "hours": ("open", "timings"),
+    "needed": ("required", "minimum"),
+    "need": ("required", "minimum"),
+    "start": ("begin", "begins"),
+    "starts": ("begin", "begins"),
+    "begin": ("start", "starts"),
+    "head": ("hod",),
+}
+# VTU branches: a question about one branch must not be answered from another branch's text.
+BRANCHES = {
+    "cse": ("cse", "computer science"),
+    "ise": ("ise", "information science"),
+    "ece": ("ece", "electronics and communication"),
+    "eee": ("eee", "electrical and electronics", "electrical"),
+    "mechanical": ("mechanical", "mech"),
+    "civil": ("civil",),
+    "aiml": ("aiml", "artificial intelligence"),
+    "chemical": ("chemical",),
+}
+_BRANCH_WORDS = {
+    "computer": "cse",
+    "information": "ise",
+    "electronics": "ece",
+    "electrical": "eee",
+    "mech": "mechanical",
+}
+
+
+def stem(word: str) -> str:
+    """A light stemmer: 'applications' -> 'applic', 'apply' -> 'appli', 'books' -> 'book'."""
+    for suffix in _SUFFIXES:
+        if word.endswith(suffix) and len(word) - len(suffix) >= 4:
+            word = word[: -len(suffix)]
+            break
+    return word[:-1] + "i" if word.endswith("y") and len(word) > 4 else word
+
+
+def _same(a: str, b: str) -> bool:
+    """Equal stems, or one a prefix of the other when both are long enough to be safe."""
+    return a == b or (min(len(a), len(b)) >= 5 and (a.startswith(b) or b.startswith(a)))
+
+
+def _found(word: str, stems: set[str]) -> bool:
+    options = (word, *SYNONYMS.get(word, ()))
+    return any(_same(stem(o), s) for o in options for s in stems)
 
 
 def coverage(question: str, text: str) -> float:
-    """Share of the question's key words found in the text (simple plural folding)."""
+    """Share of the question's key words found in the text (stems, prefixes, synonyms)."""
     wanted = key_words(question)
     if not wanted:
         return 0.0
-    present = {_stem(w) for w in re.findall(r"[a-z0-9]+", text.lower())}
-    return sum(_stem(w) in present for w in wanted) / len(wanted)
+    stems = {stem(w) for w in re.findall(r"[a-z0-9]+", text.lower())}
+    return sum(_found(w, stems) for w in wanted) / len(wanted)
+
+
+def branches_in(text: str) -> set[str]:
+    lowered = f" {text.lower()} "
+    found = {b for b, names in BRANCHES.items() if any(f" {n} " in lowered for n in names)}
+    return found | {_BRANCH_WORDS[w] for w in re.findall(r"[a-z]+", lowered) if w in _BRANCH_WORDS}
+
+
+def branch_mismatch(question: str, text: str) -> bool:
+    """The question names a branch the text never mentions (e.g. mechanical vs a CSE fact)."""
+    asked = branches_in(question)
+    return bool(asked) and not asked & branches_in(text)
 
 
 def is_relevant(question: str, hit: Hit) -> bool:
-    return (
-        coverage(question, f"{hit.title} {hit.text}") >= MIN_COVERAGE
-        or hit.similarity >= MIN_SIMILARITY
-    )
+    text = f"{hit.title} {hit.text}"
+    if branch_mismatch(question, text):
+        return False
+    return coverage(question, text) >= MIN_COVERAGE or hit.similarity >= MIN_SIMILARITY
 
 
 # Sentence ends, but not after titles like "Dr." or "Mr." (names would be cut off).
@@ -70,14 +146,40 @@ def sentences(text: str) -> list[str]:
     return [s.strip() for s in SENTENCE_BREAK.split(text) if s and s.strip()]
 
 
+def sentence_scores(question: str, lines: list[str]) -> list[float]:
+    """Key-word matches per sentence; a word found in fewer sentences counts more
+    ('CGPA' beats 'placement' when 'placement' is in every sentence)."""
+    stems = [{stem(w) for w in re.findall(r"[a-z0-9]+", line.lower())} for line in lines]
+    scores = [0.0] * len(lines)
+    for word in key_words(question):
+        where = [i for i, st in enumerate(stems) if _found(word, st)]
+        for i in where:
+            scores[i] += 1 / len(where)
+    return scores
+
+
 def best_sentences(question: str, text: str, keep: int = 2) -> str:
-    """The sentence(s) of `text` that share the most key words with the question."""
+    """The sentence(s) of `text` that best answer the question, in their original order."""
     lines = sentences(text)
     if not lines:
         return ""
-    scored = sorted(range(len(lines)), key=lambda i: (-coverage(question, lines[i]), i))
-    chosen = sorted(scored[:keep]) if coverage(question, lines[scored[0]]) > 0 else [0]
-    return " ".join(lines[i] for i in chosen)
+    scores = sentence_scores(question, lines)
+    order = sorted(range(len(lines)), key=lambda i: (-scores[i], i))
+    chosen = [i for i in order[:keep] if scores[i] > 0] or [0]
+    return " ".join(lines[i] for i in sorted(chosen))
+
+
+def best_sentence_coverage(question: str, text: str) -> float:
+    return max((coverage(question, line) for line in sentences(text)), default=0.0)
+
+
+def rank_key(question: str, hit: Hit) -> tuple[float, float, float]:
+    """Most of the question's words first, then the closest single sentence, then search score."""
+    return (
+        -coverage(question, f"{hit.title} {hit.text}"),
+        -best_sentence_coverage(question, hit.text),
+        -hit.score,
+    )
 
 
 def who_to_ask(question: str) -> str:

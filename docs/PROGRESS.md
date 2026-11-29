@@ -25,7 +25,7 @@ Last updated: 2026-11-29.
 | 3.4 | Answer-format guides and search | done | Searching 'cocomo' returns the COCOMO questions, the topic and the COCOMO notes (checked live). Fixed a Step 2.1 repeats bug on the way. |
 | 4.1 | Security and privacy hardening | done | RLS on every table, two-user test on all private tables, rate limits (429), metadata stripping and redaction, dependency audit clean. Prod Supabase settings check needs you. |
 | 4.2 | Optional AI layer | done (needs you) | Opt-in features, cache, 20/day, kill switch, parse fallback; AI off changes nothing. Needs your model: Ollama install or API key + approval for the `anthropic` package. |
-| 5.1 | College knowledge base and assistant | done (needs you) | Eval 25/30 (83%), held-out half 10/15; "I don't know" 5/6. Needs your college documents and fresh test questions. |
+| 5.1 | College knowledge base and assistant | done (needs you) | After a tuning pass: held-out set 18/20 (90%, was 15/20), 1 guess in 5 unknowns. Needs your college documents and questions written by someone else. |
 
 ---
 
@@ -675,3 +675,22 @@ All 21 build-guide steps are built and tested. Everything runs locally (database
 4. **Real data:** 2 unseen BCS501 papers with topic labels (honest accuracy), 3-5 real scans/photos, senior example answers, your college's public documents for the assistant (and who keeps them updated), plus 30 new assistant questions written by someone who hasn't seen the docs.
 5. **People:** assign class reps/admins, a classmate timing test, launch to one class (`docs/launch.md`).
 6. **Reviews:** privacy page text, `docs/decisions/0006`-`0015`, `docs/security.md`.
+
+### 5.1 follow-up: assistant tuning pass
+**Plan**
+1. Freeze a new 20-question held-out set (15 answerable, 5 unknown) and commit it before any code change (commit 13dc109), with its baseline; the eval prints only totals for it so its misses can't steer tuning.
+2. Fix the causes of the 5 misses on the original 30 (which are now all tuning data): word forms, synonyms, branch names, ranking, answer-sentence choice.
+3. Unit-test each rule, then score the held-out set once.
+
+**Built**
+- `app/assistant/answer.py`: a light stemmer ("examinations" = "exams", "applications" ~ "apply"; prefix matches only for 5+ letters, so "exam" ≠ "example"); a small synonym map ("timings" ~ open/hours, "needed" ~ required, "start" ~ begin); a branch rule (a question naming mechanical/CSE/ECE/... is never answered from text about a different branch); relevant hits ranked by key-word coverage, then the best single sentence, then search score; the answer sentence weights rarer words higher.
+- Tests: AI +6 (305 total).
+
+**Checks**
+- ✅ Held-out set (never tuned on): **15/20 (75%) before → 18/20 (90%) after**; answerable 12/15 → 14/15; "I don't know" 3/5 → 4/5 (guesses 2 → 1).
+- Original 30 (now tuning data, so optimistic): 25/30 → 30/30.
+
+**Weak**
+- Still 1 guess in 5 unknowns on the held-out set; the synonym map and branch list are hand-made; all questions were written by the same person who built the system. Real numbers need your college's documents and questions written by someone else.
+
+**In simple words:** We made the assistant better at matching different forms of a word ("exams" and "examinations"), common student phrasing ("timings" for opening hours), and branch names, so it no longer answers a mechanical question with a CSE fact. To keep the score honest we wrote 20 new questions first and never tuned on them: it went from 15 to 18 right out of 20, and guessed on an unknown question once instead of twice.
