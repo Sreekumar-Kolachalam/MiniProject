@@ -16,11 +16,37 @@ PAPER_ID = "00000000-0000-0000-0000-0000000000a1"
 SUBJECT = "00000000-0000-0000-0000-000000000004"
 
 
+def bcs501_syllabus() -> list[dict]:
+    import json
+
+    rows = json.loads((Path(__file__).parent / "fixtures" / "bcs501_topics.json").read_text())
+    units: dict[int, dict] = {}
+    for r in rows:
+        u = units.setdefault(
+            r["unit_no"],
+            {
+                "id": f"unit-{r['unit_no']}",
+                "unit_no": r["unit_no"],
+                "title": r["unit_title"],
+                "syllabus_topics": [],
+            },
+        )
+        u["syllabus_topics"].append({"id": r["name"], "name": r["name"], "keywords": r["keywords"]})
+    return list(units.values())
+
+
+@pytest.fixture(autouse=True)
+def no_real_model(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr("app.ingest.pipeline.get_embedder", lambda: None)
+
+
 def fake_with(file_bytes: bytes | None, ext: str = "pdf", university: str = "VTU") -> FakeSupabase:
     path = f"{SUBJECT}/{'a' * 64}.{ext}"
     fake = FakeSupabase()
+    fake.syllabus = bcs501_syllabus()
     fake.papers[PAPER_ID] = {
         "id": PAPER_ID,
+        "subject_id": SUBJECT,
         "file_path": path,
         "status": "queued",
         "status_reason": None,
@@ -122,3 +148,36 @@ def test_missing_file_raises_so_the_worker_retries():
     fake = fake_with(None)
     with pytest.raises(IngestError):
         run(fake)
+
+
+def test_questions_are_tagged_to_topics():
+    fake = fake_with(REAL_PAPER.read_bytes())
+    run(fake)
+    rows = fake.inserted["questions"]
+    tagged = [r for r in rows if r["topic_id"]]
+    assert len(tagged) >= 18  # nearly all of this paper's questions
+    for r in tagged:
+        assert r["unit_id"] and r["tag_method"] in ("keyword", "tfidf", "embedding")
+        assert 0.5 <= r["tag_confidence"] <= 1
+        assert r["needs_review"] is False
+    cocomo = next(r for r in rows if "COCOMO" in r["text"])
+    assert cocomo["topic_id"] == "Empirical Estimation Models"
+
+
+def test_embeddings_are_stored_when_a_model_is_available(monkeypatch: pytest.MonkeyPatch):
+    class Tiny:
+        def encode(self, texts):
+            return [[1.0, 0.0, 0.0] for _ in texts]
+
+    monkeypatch.setattr("app.ingest.pipeline.get_embedder", lambda: Tiny())
+    fake = fake_with(REAL_PAPER.read_bytes())
+    run(fake)
+    assert fake.inserted["questions"][0]["embedding"] == "[1.000000,0.000000,0.000000]"
+
+
+def test_subject_without_syllabus_saves_questions_for_review():
+    fake = fake_with(REAL_PAPER.read_bytes())
+    fake.syllabus = []
+    run(fake)
+    rows = fake.inserted["questions"]
+    assert all(r["topic_id"] is None and r["needs_review"] for r in rows)

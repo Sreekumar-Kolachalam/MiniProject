@@ -25,6 +25,7 @@ class FakeSupabase:
     inserted: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     deletes: list[tuple[str, dict[str, str]]] = field(default_factory=list)
     fail_job_result: str = "queued"
+    syllabus: list[dict[str, Any]] = field(default_factory=list)  # syllabus_units rows
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path
@@ -81,6 +82,8 @@ class FakeSupabase:
             visible = is_service or wanted in self.visible_papers
             row = self.papers.get(wanted)
             return [row] if row and visible else []
+        if table == "syllabus_units" and is_service:
+            return self.syllabus
         if table == "jobs" and is_service:
             target = request.url.params.get("target_id", "").removeprefix("eq.")
             return [j for j in self.jobs if j["target_id"] == target][:1]

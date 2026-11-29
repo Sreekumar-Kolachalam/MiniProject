@@ -92,3 +92,50 @@ from (values
 ) as t (unit_no, name)
 join public.syllabus_units u
   on u.subject_id = '00000000-0000-0000-0000-000000000004' and u.unit_no = t.unit_no;
+
+-- Topic keywords for BCS501: the prototype's extra keywords (prototype/tagger.py
+-- EXTRA_KEYWORDS), moved from unit level to the topic they belong to.
+update public.syllabus_topics t set keywords = k.keywords
+from (values
+  ('Evolutionary process models', array['spiral', 'evolutionary process']),
+  ('A generic process model', array['process framework']),
+  ('The nature of Software', array['application domain']),
+  ('The unique nature of WebApps', array['webapp']),
+  ('Software Myths', array['myth']),
+  ('Software Engineering Practice', array['hooker']),
+  ('The software Process', array['software process']),
+  ('Developing use cases', array['use case']),
+  ('Class-Based Modeling', array['crc', 'class responsibility collaborator', 'analysis class']),
+  ('Eliciting Requirements', array['qfd', 'quality function deployment', 'elicitation', 'elicit']),
+  ('Building the requirements model', array['analysis model', 'requirement modeling']),
+  ('UML models that supplement the Use Case', array['activity diagram']),
+  ('Establishing the ground work', array['groundwork']),
+  ('Validating Requirements', array['validate requirement']),
+  ('Behavioral Modeling', array['behavioral model']),
+  ('Scenario based modeling', array['scenario based model']),
+  ('Requirements Engineering', array['requirement engineering']),
+  ('What is Agility', array['agile', 'agility']),
+  ('Other Agile Process Models', array['scrum', 'adaptive software development']),
+  ('Extreme Programming (XP)', array['xp', 'extreme programming', 'extremes programming']),
+  ('Principles that guide each framework activity', array['planning principle', 'communication principle', 'principle that guide', 'design modeling principle', 'principle in coding']),
+  ('Project and Importance of Project Management', array['project management', 'contrast of software project']),
+  ('Activities Covered by Software Project Management', array['iso 12207', 'iso12207', 'activity planning']),
+  ('Setting Objectives', array['smart objective']),
+  ('Some ways of categorizing Software Projects', array['categories of software project']),
+  ('Contract Management', array['outsourced']),
+  ('Cost-benefit Evaluation Techniques', array['cost benefit']),
+  ('Risk Evaluation', array['risk evaluation']),
+  ('Evaluation of Individual projects', array['individual project']),
+  ('Project Management life cycle', array['software development life cycle']),
+  ('Management and Management Control', array['management involve']),
+  ('Importance of software quality', array['quality']),
+  ('Product versus process quality management', array['quality management', 'iso 9001', 'bseniso9001', 'bseniso', 'cmm', 'seicmm', 'capability process']),
+  ('Software quality models', array['iso 9126', 'mccall', 'garvin', 'dromey', 'boehms model']),
+  ('Empirical Estimation Models', array['cocomo', 'automated estimation']),
+  ('Observations on Estimation', array['estimation', 'estimation technique']),
+  ('Decomposition Techniques', array['decomposition technique', 'sizing', 'siting']),
+  ('Defining software quality', array['software reliability']),
+  ('The place of software quality in project planning', array['place of software quality'])
+) as k (name, keywords)
+join public.syllabus_units u on u.subject_id = '00000000-0000-0000-0000-000000000004'
+where t.unit_id = u.id and t.name = k.name;

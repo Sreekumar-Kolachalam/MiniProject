@@ -1,0 +1,184 @@
+{
+  "paper": "BCS501-june-july-2025-makeup.pdf",
+  "verified": false,
+  "verified_by": null,
+  "notes": "DRAFT topic labels from the tagger. For each question, check 'unit' and 'topic' (a topic name from the BCS501 syllabus, see tests/fixtures/bcs501_topics.json), fix wrong ones, then set verified=true.",
+  "questions": [
+    {
+      "q_no": 1,
+      "part": "a",
+      "module": 1,
+      "text": "Define Software Engineering. Briefly explain the seven broad categories of software application domains.",
+      "unit": 1,
+      "topic": "The nature of Software"
+    },
+    {
+      "q_no": 1,
+      "part": "b",
+      "module": 1,
+      "text": "Define software process. Explain five generic process framework activities.",
+      "unit": 1,
+      "topic": "The software Process"
+    },
+    {
+      "q_no": 1,
+      "part": "c",
+      "module": 1,
+      "text": "Explain any six principles that focus on software engineering practice as a whole.",
+      "unit": 1,
+      "topic": "Software Engineering Practice"
+    },
+    {
+      "q_no": 2,
+      "part": "a",
+      "module": 1,
+      "text": "Explain two common evolutionary process model with neat diagrams.",
+      "unit": 1,
+      "topic": "Evolutionary process models"
+    },
+    {
+      "q_no": 2,
+      "part": "b",
+      "module": 1,
+      "text": "Explain the different phases of the unified process model.",
+      "unit": 1,
+      "topic": "Unified Process"
+    },
+    {
+      "q_no": 3,
+      "part": "a",
+      "module": 2,
+      "text": "Explain the seven distinct tasks of requirements engineering process.",
+      "unit": 2,
+      "topic": "Requirements Engineering"
+    },
+    {
+      "q_no": 3,
+      "part": "b",
+      "module": 2,
+      "text": "Develop a use case model for Safe Home system by considering home owner as a primary actor.",
+      "unit": 2,
+      "topic": "Developing use cases"
+    },
+    {
+      "q_no": 4,
+      "part": "a",
+      "module": 2,
+      "text": "Develop an activity diagram for eliciting requirements.",
+      "unit": 2,
+      "topic": "UML models that supplement the Use Case"
+    },
+    {
+      "q_no": 4,
+      "part": "b",
+      "module": 2,
+      "text": "Explain the different requirement modeling approaches.",
+      "unit": 2,
+      "topic": "Building the requirements model"
+    },
+    {
+      "q_no": 4,
+      "part": "c",
+      "module": 2,
+      "text": "How does analysis clauses manifest themselves as elements of the solution spaces. Mention its different ways.",
+      "unit": 2,
+      "topic": "Requirement Analysis"
+    },
+    {
+      "q_no": 5,
+      "part": "a",
+      "module": 3,
+      "text": "Explain the by activities of Xp process with a neat diagram.",
+      "unit": 3,
+      "topic": "Extreme Programming (XP)"
+    },
+    {
+      "q_no": 5,
+      "part": "b",
+      "module": 3,
+      "text": "Explain the following agile process models. i) Adaptive Software Development (ASD) ii) Scrum.",
+      "unit": 3,
+      "topic": "Other Agile Process Models"
+    },
+    {
+      "q_no": 6,
+      "part": "a",
+      "module": 3,
+      "text": "Explain any five principles i) That guide process ii) That guide practice.",
+      "unit": 3,
+      "topic": "What is an agile Process"
+    },
+    {
+      "q_no": 6,
+      "part": "b",
+      "module": 3,
+      "text": "Explain the ten different planning principles.",
+      "unit": 3,
+      "topic": "Principles that guide each framework activity"
+    },
+    {
+      "q_no": 7,
+      "part": "a",
+      "module": 4,
+      "text": "Explain the sequence of software development activities recommended by ISO12207 with a neat diagram.",
+      "unit": 4,
+      "topic": "Activities Covered by Software Project Management"
+    },
+    {
+      "q_no": 7,
+      "part": "b",
+      "module": 4,
+      "text": "Make a list of different activities that management involves. Also explain the principal project management processes along with a list of different activities that management involves.",
+      "unit": 4,
+      "topic": "Management and Management Control"
+    },
+    {
+      "q_no": 8,
+      "part": "a",
+      "module": 4,
+      "text": "Explain the traditional versus modern project management practices.",
+      "unit": 4,
+      "topic": "Traditional versus Modern Project Management Practices"
+    },
+    {
+      "q_no": 8,
+      "part": "b",
+      "module": 4,
+      "text": "Explain the different aspects of evaluation of individual projects.",
+      "unit": 4,
+      "topic": "Evaluation of Individual projects"
+    },
+    {
+      "q_no": 9,
+      "part": "a",
+      "module": 5,
+      "text": "Explain the following software quality models. i) Garvin’s quality dimensions ii) McCall’s Model.",
+      "unit": 5,
+      "topic": "Software quality models"
+    },
+    {
+      "q_no": 9,
+      "part": "b",
+      "module": 5,
+      "text": "Explain the place of software quality step wise frame work in project planning.",
+      "unit": 5,
+      "topic": "The place of software quality in project planning"
+    },
+    {
+      "q_no": 10,
+      "part": "a",
+      "module": 5,
+      "text": "Write a short note on : i) Software siting Approaches ii) Problem based estimation.",
+      "unit": 5,
+      "topic": "Decomposition Techniques"
+    },
+    {
+      "q_no": 10,
+      "part": "b",
+      "module": 5,
+      "text": "Write a short note on : i) Dromey’s Model ii) Boehm’s Model.",
+      "unit": 5,
+      "topic": "Software quality models"
+    }
+  ]
+}

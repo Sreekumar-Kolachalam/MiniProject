@@ -1,0 +1,168 @@
+{
+  "paper": "BCS501-model-set-1-paper.pdf",
+  "verified": false,
+  "verified_by": null,
+  "notes": "DRAFT topic labels from the tagger. For each question, check 'unit' and 'topic' (a topic name from the BCS501 syllabus, see tests/fixtures/bcs501_topics.json), fix wrong ones, then set verified=true.",
+  "questions": [
+    {
+      "q_no": 1,
+      "part": "a",
+      "module": 1,
+      "text": "Define process and explain generic process framework for software engineering.",
+      "unit": 1,
+      "topic": "A generic process model"
+    },
+    {
+      "q_no": 1,
+      "part": "b",
+      "module": 1,
+      "text": "Explain the different attributes are encountered in the vast majority of WebApps.",
+      "unit": 1,
+      "topic": "The unique nature of WebApps"
+    },
+    {
+      "q_no": 2,
+      "part": "a",
+      "module": 1,
+      "text": "Compare and contrast Waterfall model and spiral model",
+      "unit": 1,
+      "topic": "Waterfall model"
+    },
+    {
+      "q_no": 2,
+      "part": "b",
+      "module": 1,
+      "text": "Discuss the David Hooker’s seven principles of software engineering practice.",
+      "unit": 1,
+      "topic": "Software Engineering Practice"
+    },
+    {
+      "q_no": 3,
+      "part": "a",
+      "module": 2,
+      "text": "With an example, describe the Class-Responsibility-Collaborator(CRC) modeling.",
+      "unit": 2,
+      "topic": "Class-Based Modeling"
+    },
+    {
+      "q_no": 3,
+      "part": "b",
+      "module": 2,
+      "text": "Explain three types of QFD with examples.",
+      "unit": 2,
+      "topic": "Eliciting Requirements"
+    },
+    {
+      "q_no": 4,
+      "part": "a",
+      "module": 2,
+      "text": "Explain scenario based model with example.",
+      "unit": 2,
+      "topic": "Scenario based modeling"
+    },
+    {
+      "q_no": 4,
+      "part": "b",
+      "module": 2,
+      "text": "How can you develop an effective use case? Develop a UML use case diagram for home security function.",
+      "unit": 2,
+      "topic": "Developing use cases"
+    },
+    {
+      "q_no": 5,
+      "part": "a",
+      "module": 3,
+      "text": "Elucidate the concepts of extreme programming(XP) with its functional diagram",
+      "unit": 3,
+      "topic": "Extreme Programming (XP)"
+    },
+    {
+      "q_no": 5,
+      "part": "b",
+      "module": 3,
+      "text": "Elucidate SCRUM process with a neat diagram",
+      "unit": 3,
+      "topic": "Other Agile Process Models"
+    },
+    {
+      "q_no": 6,
+      "part": "a",
+      "module": 3,
+      "text": "What is Agility? Explain Agility with the cost of change with Diagram. Explain the Principles of Agile Software Development",
+      "unit": 3,
+      "topic": "What is Agility"
+    },
+    {
+      "q_no": 6,
+      "part": "b",
+      "module": 3,
+      "text": "Explain Safe Home Security functions for Flow Oriented Modeling and Behavioral Modeling.",
+      "unit": 2,
+      "topic": "Flow oriented Modeling"
+    },
+    {
+      "q_no": 7,
+      "part": "a",
+      "module": 4,
+      "text": "Explain the procedure of setting objectives for successful completion of software project.",
+      "unit": 4,
+      "topic": "Setting Objectives"
+    },
+    {
+      "q_no": 7,
+      "part": "b",
+      "module": 4,
+      "text": "With example explain different categories of Software Projects.",
+      "unit": 4,
+      "topic": "Some ways of categorizing Software Projects"
+    },
+    {
+      "q_no": 8,
+      "part": "a",
+      "module": 4,
+      "text": "Elucidate the concepts in activity planning in software project management.",
+      "unit": 4,
+      "topic": "Activities Covered by Software Project Management"
+    },
+    {
+      "q_no": 8,
+      "part": "b",
+      "module": 4,
+      "text": "Explain the Risk Evaluation with example.",
+      "unit": 4,
+      "topic": "Risk Evaluation"
+    },
+    {
+      "q_no": 9,
+      "part": "a",
+      "module": 5,
+      "text": "Define software quality and explain place of software quality in project management.",
+      "unit": 5,
+      "topic": "The place of software quality in project planning"
+    },
+    {
+      "q_no": 9,
+      "part": "b",
+      "module": 5,
+      "text": "Explain capability process model and CMM key areas.",
+      "unit": 5,
+      "topic": "Product versus process quality management"
+    },
+    {
+      "q_no": 10,
+      "part": "a",
+      "module": 5,
+      "text": "Explain Quality Management Systems with Principles of BSENISO 9001:2000",
+      "unit": 5,
+      "topic": "Product versus process quality management"
+    },
+    {
+      "q_no": 10,
+      "part": "b",
+      "module": 5,
+      "text": "List and Explain the Techniques to enhance Software Quality and Software Reliability.",
+      "unit": 5,
+      "topic": "Defining software quality"
+    }
+  ]
+}

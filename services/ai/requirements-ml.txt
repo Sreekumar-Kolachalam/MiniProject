@@ -1,0 +1,4 @@
+# Optional: embedding model for topic tagging (adds PyTorch, ~1 GB).
+# Without it the tagger uses keywords + TF-IDF only and stores no embeddings.
+-r requirements.txt
+sentence-transformers>=3

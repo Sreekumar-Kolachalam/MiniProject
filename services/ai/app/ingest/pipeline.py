@@ -1,4 +1,4 @@
-"""The ingest_paper job: file -> text -> questions -> checks -> saved rows.
+"""The ingest_paper job: file -> text -> questions -> checks -> topic tags -> saved rows.
 
 Outcomes:
   done    questions saved and every check passed
@@ -11,6 +11,8 @@ from typing import Any
 
 from ..files import MAX_UPLOAD_BYTES
 from ..supabase import Supabase
+from ..tagging.embedder import Embedder, default_embedder
+from ..tagging.tagger import Tagger, TagResult, Topic
 from .extract import ExtractError, extract_pdf
 from .formats import get_format
 from .models import ParsedQuestion
@@ -37,7 +39,8 @@ async def load_paper(supabase: Supabase, paper_id: str) -> dict[str, Any]:
         "papers",
         {
             "id": f"eq.{paper_id}",
-            "select": "id,file_path,subject:subjects(university:universities(short_name))",
+            "select": "id,file_path,subject_id,"
+            "subject:subjects(university:universities(short_name))",
         },
     )
     if not rows:
@@ -49,9 +52,55 @@ def university_of(paper: dict[str, Any]) -> str:
     return paper["subject"]["university"]["short_name"]
 
 
-def question_rows(paper_id: str, questions: list[ParsedQuestion]) -> list[dict[str, Any]]:
-    return [
+def get_embedder() -> Embedder | None:
+    """Indirection so tests can swap in a fake model."""
+    return default_embedder()
+
+
+async def load_topics(supabase: Supabase, subject_id: str) -> list[Topic]:
+    units = await supabase.select_as_service(
+        "syllabus_units",
         {
+            "subject_id": f"eq.{subject_id}",
+            "select": "id,unit_no,title,syllabus_topics(id,name,keywords)",
+        },
+    )
+    return [
+        Topic(
+            id=t["id"],
+            unit_id=u["id"],
+            unit_no=u["unit_no"],
+            unit_title=u["title"],
+            name=t["name"],
+            keywords=tuple(t["keywords"] or ()),
+        )
+        for u in units
+        for t in u["syllabus_topics"]
+    ]
+
+
+async def tag_questions(
+    supabase: Supabase, subject_id: str, questions: list[ParsedQuestion]
+) -> list[TagResult | None]:
+    """Topic tags for each question; all None if the subject has no syllabus yet."""
+    topics = await load_topics(supabase, subject_id)
+    if not topics or not questions:
+        return [None] * len(questions)
+    tagger = Tagger(topics, get_embedder())
+    return list(tagger.tag_many([q.text for q in questions], [q.module for q in questions]))
+
+
+def vector_literal(vector: list[float]) -> str:
+    """pgvector text format: [0.1,0.2,...]."""
+    return "[" + ",".join(f"{x:.6f}" for x in vector) + "]"
+
+
+def question_rows(
+    paper_id: str, questions: list[ParsedQuestion], tags: list[TagResult | None]
+) -> list[dict[str, Any]]:
+    rows = []
+    for q, tag in zip(questions, tags, strict=True):
+        row: dict[str, Any] = {
             "paper_id": paper_id,
             "module_no": q.module,
             "q_no": str(q.q_no),
@@ -60,17 +109,35 @@ def question_rows(paper_id: str, questions: list[ParsedQuestion]) -> list[dict[s
             "marks": q.marks,
             "is_or_alternative": q.is_or_alternative,
             "or_group": q.or_group,
+            "unit_id": None,
+            "topic_id": None,
+            "tag_method": None,
+            "tag_confidence": None,
+            "needs_review": True,
+            "embedding": None,
         }
-        for q in questions
-    ]
+        if tag is not None:
+            row |= {
+                "unit_id": tag.unit_id,
+                "topic_id": tag.topic_id,
+                "tag_method": tag.method,
+                "tag_confidence": tag.confidence,
+                "needs_review": tag.needs_review,
+                "embedding": vector_literal(tag.embedding) if tag.embedding else None,
+            }
+        rows.append(row)
+    return rows
 
 
 async def replace_questions(
-    supabase: Supabase, paper_id: str, questions: list[ParsedQuestion]
+    supabase: Supabase,
+    paper_id: str,
+    questions: list[ParsedQuestion],
+    tags: list[TagResult | None],
 ) -> None:
     """Re-processing a paper replaces its questions instead of adding duplicates."""
     await supabase.delete_as_service("questions", {"paper_id": f"eq.{paper_id}"})
-    await supabase.insert_as_service("questions", question_rows(paper_id, questions))
+    await supabase.insert_as_service("questions", question_rows(paper_id, questions, tags))
 
 
 def review_reason(problems: list[str]) -> str:
@@ -90,7 +157,8 @@ async def ingest_paper(job: dict[str, Any], supabase: Supabase) -> None:
         return
 
     questions, main_total = outcome
-    await replace_questions(supabase, paper_id, questions)
+    tags = await tag_questions(supabase, paper["subject_id"], questions)
+    await replace_questions(supabase, paper_id, questions, tags)
     problems = validate(questions, main_total)
     if problems:
         await set_paper_status(supabase, paper_id, "review", review_reason(problems))

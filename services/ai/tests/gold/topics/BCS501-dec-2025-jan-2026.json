@@ -1,0 +1,224 @@
+{
+  "paper": "BCS501-dec-2025-jan-2026.pdf",
+  "verified": false,
+  "verified_by": null,
+  "notes": "DRAFT topic labels from the tagger. For each question, check 'unit' and 'topic' (a topic name from the BCS501 syllabus, see tests/fixtures/bcs501_topics.json), fix wrong ones, then set verified=true.",
+  "questions": [
+    {
+      "q_no": 1,
+      "part": "a",
+      "module": 1,
+      "text": "Explain the domains of software applications.",
+      "unit": 1,
+      "topic": "The nature of Software"
+    },
+    {
+      "q_no": 1,
+      "part": "b",
+      "module": 1,
+      "text": "Outline the unique nature of WebApps.",
+      "unit": 1,
+      "topic": "The unique nature of WebApps"
+    },
+    {
+      "q_no": 1,
+      "part": "c",
+      "module": 1,
+      "text": "Explain various software myths. Discuss.",
+      "unit": 1,
+      "topic": "Software Myths"
+    },
+    {
+      "q_no": 2,
+      "part": "a",
+      "module": 1,
+      "text": "Explain the activities performed in a software process framework?",
+      "unit": 1,
+      "topic": "The software Process"
+    },
+    {
+      "q_no": 2,
+      "part": "b",
+      "module": 1,
+      "text": "Explain the waterfall model along with its pros and cons.",
+      "unit": 1,
+      "topic": "Waterfall model"
+    },
+    {
+      "q_no": 2,
+      "part": "c",
+      "module": 1,
+      "text": "Explain specialized process models.",
+      "unit": 1,
+      "topic": "Specialized process models"
+    },
+    {
+      "q_no": 3,
+      "part": "a",
+      "module": 2,
+      "text": "Explain how groundwork parameters are established in requirements engineering.",
+      "unit": 2,
+      "topic": "Requirements Engineering"
+    },
+    {
+      "q_no": 3,
+      "part": "b",
+      "module": 2,
+      "text": "What is the importance of quality function deployment in eliciting requirements?",
+      "unit": 2,
+      "topic": "Eliciting Requirements"
+    },
+    {
+      "q_no": 3,
+      "part": "c",
+      "module": 2,
+      "text": "How can we validate requirements?",
+      "unit": 2,
+      "topic": "Validating Requirements"
+    },
+    {
+      "q_no": 4,
+      "part": "a",
+      "module": 2,
+      "text": "Explain about scenario based modelling.",
+      "unit": 2,
+      "topic": "Scenario based modeling"
+    },
+    {
+      "q_no": 4,
+      "part": "b",
+      "module": 2,
+      "text": "Illustrate regarding how can we create a Behavioral Model.",
+      "unit": 2,
+      "topic": "Behavioral Modeling"
+    },
+    {
+      "q_no": 5,
+      "part": "a",
+      "module": 3,
+      "text": "Explain Agility along with the principles of Agility.",
+      "unit": 3,
+      "topic": "What is Agility"
+    },
+    {
+      "q_no": 5,
+      "part": "b",
+      "module": 3,
+      "text": "Explain the Extreme Programming Process.",
+      "unit": 3,
+      "topic": "Extreme Programming (XP)"
+    },
+    {
+      "q_no": 5,
+      "part": "c",
+      "module": 3,
+      "text": "Explain about the critics of XP.",
+      "unit": 3,
+      "topic": "Extreme Programming (XP)"
+    },
+    {
+      "q_no": 6,
+      "part": "a",
+      "module": 3,
+      "text": "Explain the scrum flow process.",
+      "unit": 3,
+      "topic": "Other Agile Process Models"
+    },
+    {
+      "q_no": 6,
+      "part": "b",
+      "module": 3,
+      "text": "Explain the communication principles guiding framework activity.",
+      "unit": 3,
+      "topic": "Principles that guide each framework activity"
+    },
+    {
+      "q_no": 6,
+      "part": "c",
+      "module": 3,
+      "text": "How can we validate and test principles in coding.",
+      "unit": 3,
+      "topic": "Principles that guide each framework activity"
+    },
+    {
+      "q_no": 7,
+      "part": "a",
+      "module": 4,
+      "text": "Define Project. Show the contrast of software projects with other types of projects.",
+      "unit": 4,
+      "topic": "Project and Importance of Project Management"
+    },
+    {
+      "q_no": 7,
+      "part": "b",
+      "module": 4,
+      "text": "Explain the ISO 12207 software development life cycle with a neat diagram.",
+      "unit": 4,
+      "topic": "Project Management life cycle"
+    },
+    {
+      "q_no": 7,
+      "part": "c",
+      "module": 4,
+      "text": "What are outsourced projects?",
+      "unit": 4,
+      "topic": "Contract Management"
+    },
+    {
+      "q_no": 8,
+      "part": "a",
+      "module": 4,
+      "text": "Illustrate the cost benefit evaluation techniques.",
+      "unit": 4,
+      "topic": "Cost-benefit Evaluation Techniques"
+    },
+    {
+      "q_no": 8,
+      "part": "b",
+      "module": 4,
+      "text": "Illustrate the concept of Risk evaluation.",
+      "unit": 4,
+      "topic": "Risk Evaluation"
+    },
+    {
+      "q_no": 9,
+      "part": "a",
+      "module": 5,
+      "text": "Explain the details to be drafted for achieving quality in software.",
+      "unit": 5,
+      "topic": "Importance of software quality"
+    },
+    {
+      "q_no": 9,
+      "part": "b",
+      "module": 5,
+      "text": "Explain the software quality characteristics of ISO 9126.",
+      "unit": 5,
+      "topic": "Software quality models"
+    },
+    {
+      "q_no": 9,
+      "part": "c",
+      "module": 5,
+      "text": "Explain process requirements for the process quality management.",
+      "unit": 5,
+      "topic": "Product versus process quality management"
+    },
+    {
+      "q_no": 10,
+      "part": "a",
+      "module": 5,
+      "text": "Explain about the decomposition techniques.",
+      "unit": 5,
+      "topic": "Decomposition Techniques"
+    },
+    {
+      "q_no": 10,
+      "part": "b",
+      "module": 5,
+      "text": "Explain the COCOMO II model.",
+      "unit": 5,
+      "topic": "Empirical Estimation Models"
+    }
+  ]
+}

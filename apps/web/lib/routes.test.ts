@@ -3,9 +3,12 @@ import { describe, expect, it } from "vitest";
 import { isProtectedPath, safeNextPath } from "./routes";
 
 describe("isProtectedPath", () => {
-  it.each(["/dashboard", "/dashboard/x", "/onboarding"])("protects %s", (p) => {
-    expect(isProtectedPath(p)).toBe(true);
-  });
+  it.each(["/dashboard", "/dashboard/x", "/onboarding", "/subjects/abc/upload", "/admin/review"])(
+    "protects %s",
+    (p) => {
+      expect(isProtectedPath(p)).toBe(true);
+    },
+  );
   it.each(["/", "/login", "/auth/callback", "/dashboards"])("leaves %s public", (p) => {
     expect(isProtectedPath(p)).toBe(false);
   });

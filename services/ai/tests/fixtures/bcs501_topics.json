@@ -1,0 +1,484 @@
+[
+ {
+  "unit_no": 1,
+  "unit_title": "Software and Software Engineering; Process Models",
+  "name": "A generic process model",
+  "keywords": [
+   "process framework"
+  ]
+ },
+ {
+  "unit_no": 1,
+  "unit_title": "Software and Software Engineering; Process Models",
+  "name": "Concurrent models",
+  "keywords": []
+ },
+ {
+  "unit_no": 1,
+  "unit_title": "Software and Software Engineering; Process Models",
+  "name": "Evolutionary process models",
+  "keywords": [
+   "spiral",
+   "evolutionary process"
+  ]
+ },
+ {
+  "unit_no": 1,
+  "unit_title": "Software and Software Engineering; Process Models",
+  "name": "Incremental process models",
+  "keywords": []
+ },
+ {
+  "unit_no": 1,
+  "unit_title": "Software and Software Engineering; Process Models",
+  "name": "Personal and Team process models",
+  "keywords": []
+ },
+ {
+  "unit_no": 1,
+  "unit_title": "Software and Software Engineering; Process Models",
+  "name": "Prescriptive process models",
+  "keywords": []
+ },
+ {
+  "unit_no": 1,
+  "unit_title": "Software and Software Engineering; Process Models",
+  "name": "Process assessment and improvement",
+  "keywords": []
+ },
+ {
+  "unit_no": 1,
+  "unit_title": "Software and Software Engineering; Process Models",
+  "name": "Software Engineering",
+  "keywords": []
+ },
+ {
+  "unit_no": 1,
+  "unit_title": "Software and Software Engineering; Process Models",
+  "name": "Software Engineering Practice",
+  "keywords": [
+   "hooker"
+  ]
+ },
+ {
+  "unit_no": 1,
+  "unit_title": "Software and Software Engineering; Process Models",
+  "name": "Software Myths",
+  "keywords": [
+   "myth"
+  ]
+ },
+ {
+  "unit_no": 1,
+  "unit_title": "Software and Software Engineering; Process Models",
+  "name": "Specialized process models",
+  "keywords": []
+ },
+ {
+  "unit_no": 1,
+  "unit_title": "Software and Software Engineering; Process Models",
+  "name": "The nature of Software",
+  "keywords": [
+   "application domain"
+  ]
+ },
+ {
+  "unit_no": 1,
+  "unit_title": "Software and Software Engineering; Process Models",
+  "name": "The software Process",
+  "keywords": [
+   "software process"
+  ]
+ },
+ {
+  "unit_no": 1,
+  "unit_title": "Software and Software Engineering; Process Models",
+  "name": "The unique nature of WebApps",
+  "keywords": [
+   "webapp"
+  ]
+ },
+ {
+  "unit_no": 1,
+  "unit_title": "Software and Software Engineering; Process Models",
+  "name": "Unified Process",
+  "keywords": []
+ },
+ {
+  "unit_no": 1,
+  "unit_title": "Software and Software Engineering; Process Models",
+  "name": "Waterfall model",
+  "keywords": []
+ },
+ {
+  "unit_no": 2,
+  "unit_title": "Understanding Requirements; Requirements Modeling",
+  "name": "Behavioral Modeling",
+  "keywords": [
+   "behavioral model"
+  ]
+ },
+ {
+  "unit_no": 2,
+  "unit_title": "Understanding Requirements; Requirements Modeling",
+  "name": "Building the requirements model",
+  "keywords": [
+   "analysis model",
+   "requirement modeling"
+  ]
+ },
+ {
+  "unit_no": 2,
+  "unit_title": "Understanding Requirements; Requirements Modeling",
+  "name": "Class-Based Modeling",
+  "keywords": [
+   "crc",
+   "class responsibility collaborator",
+   "analysis class"
+  ]
+ },
+ {
+  "unit_no": 2,
+  "unit_title": "Understanding Requirements; Requirements Modeling",
+  "name": "Data modeling Concepts",
+  "keywords": []
+ },
+ {
+  "unit_no": 2,
+  "unit_title": "Understanding Requirements; Requirements Modeling",
+  "name": "Developing use cases",
+  "keywords": [
+   "use case"
+  ]
+ },
+ {
+  "unit_no": 2,
+  "unit_title": "Understanding Requirements; Requirements Modeling",
+  "name": "Eliciting Requirements",
+  "keywords": [
+   "qfd",
+   "quality function deployment",
+   "elicitation",
+   "elicit"
+  ]
+ },
+ {
+  "unit_no": 2,
+  "unit_title": "Understanding Requirements; Requirements Modeling",
+  "name": "Establishing the ground work",
+  "keywords": [
+   "groundwork"
+  ]
+ },
+ {
+  "unit_no": 2,
+  "unit_title": "Understanding Requirements; Requirements Modeling",
+  "name": "Flow oriented Modeling",
+  "keywords": []
+ },
+ {
+  "unit_no": 2,
+  "unit_title": "Understanding Requirements; Requirements Modeling",
+  "name": "Negotiating Requirements",
+  "keywords": []
+ },
+ {
+  "unit_no": 2,
+  "unit_title": "Understanding Requirements; Requirements Modeling",
+  "name": "Requirement Analysis",
+  "keywords": []
+ },
+ {
+  "unit_no": 2,
+  "unit_title": "Understanding Requirements; Requirements Modeling",
+  "name": "Requirements Engineering",
+  "keywords": [
+   "requirement engineering"
+  ]
+ },
+ {
+  "unit_no": 2,
+  "unit_title": "Understanding Requirements; Requirements Modeling",
+  "name": "Scenario based modeling",
+  "keywords": [
+   "scenario based model"
+  ]
+ },
+ {
+  "unit_no": 2,
+  "unit_title": "Understanding Requirements; Requirements Modeling",
+  "name": "UML models that supplement the Use Case",
+  "keywords": [
+   "activity diagram"
+  ]
+ },
+ {
+  "unit_no": 2,
+  "unit_title": "Understanding Requirements; Requirements Modeling",
+  "name": "Validating Requirements",
+  "keywords": [
+   "validate requirement"
+  ]
+ },
+ {
+  "unit_no": 3,
+  "unit_title": "Agile Development; Principles that guide practice",
+  "name": "A tool set for Agile process",
+  "keywords": []
+ },
+ {
+  "unit_no": 3,
+  "unit_title": "Agile Development; Principles that guide practice",
+  "name": "Agility and the cost of change",
+  "keywords": []
+ },
+ {
+  "unit_no": 3,
+  "unit_title": "Agile Development; Principles that guide practice",
+  "name": "Core principles",
+  "keywords": []
+ },
+ {
+  "unit_no": 3,
+  "unit_title": "Agile Development; Principles that guide practice",
+  "name": "Extreme Programming (XP)",
+  "keywords": [
+   "xp",
+   "extreme programming",
+   "extremes programming"
+  ]
+ },
+ {
+  "unit_no": 3,
+  "unit_title": "Agile Development; Principles that guide practice",
+  "name": "Other Agile Process Models",
+  "keywords": [
+   "scrum",
+   "adaptive software development"
+  ]
+ },
+ {
+  "unit_no": 3,
+  "unit_title": "Agile Development; Principles that guide practice",
+  "name": "Principles that guide each framework activity",
+  "keywords": [
+   "planning principle",
+   "communication principle",
+   "principle that guide",
+   "design modeling principle",
+   "principle in coding"
+  ]
+ },
+ {
+  "unit_no": 3,
+  "unit_title": "Agile Development; Principles that guide practice",
+  "name": "Software Engineering Knowledge",
+  "keywords": []
+ },
+ {
+  "unit_no": 3,
+  "unit_title": "Agile Development; Principles that guide practice",
+  "name": "What is Agility",
+  "keywords": [
+   "agile",
+   "agility"
+  ]
+ },
+ {
+  "unit_no": 3,
+  "unit_title": "Agile Development; Principles that guide practice",
+  "name": "What is an agile Process",
+  "keywords": []
+ },
+ {
+  "unit_no": 4,
+  "unit_title": "Introduction to Project Management; Project Evaluation",
+  "name": "Activities Covered by Software Project Management",
+  "keywords": [
+   "iso 12207",
+   "iso12207",
+   "activity planning"
+  ]
+ },
+ {
+  "unit_no": 4,
+  "unit_title": "Introduction to Project Management; Project Evaluation",
+  "name": "Business Case",
+  "keywords": []
+ },
+ {
+  "unit_no": 4,
+  "unit_title": "Introduction to Project Management; Project Evaluation",
+  "name": "Contract Management",
+  "keywords": [
+   "outsourced"
+  ]
+ },
+ {
+  "unit_no": 4,
+  "unit_title": "Introduction to Project Management; Project Evaluation",
+  "name": "Cost-benefit Evaluation Techniques",
+  "keywords": [
+   "cost benefit"
+  ]
+ },
+ {
+  "unit_no": 4,
+  "unit_title": "Introduction to Project Management; Project Evaluation",
+  "name": "Evaluation of Individual projects",
+  "keywords": [
+   "individual project"
+  ]
+ },
+ {
+  "unit_no": 4,
+  "unit_title": "Introduction to Project Management; Project Evaluation",
+  "name": "Management and Management Control",
+  "keywords": [
+   "management involve"
+  ]
+ },
+ {
+  "unit_no": 4,
+  "unit_title": "Introduction to Project Management; Project Evaluation",
+  "name": "Plans, Methods and Methodologies",
+  "keywords": []
+ },
+ {
+  "unit_no": 4,
+  "unit_title": "Introduction to Project Management; Project Evaluation",
+  "name": "Project and Importance of Project Management",
+  "keywords": [
+   "project management",
+   "contrast of software project"
+  ]
+ },
+ {
+  "unit_no": 4,
+  "unit_title": "Introduction to Project Management; Project Evaluation",
+  "name": "Project Management life cycle",
+  "keywords": [
+   "software development life cycle"
+  ]
+ },
+ {
+  "unit_no": 4,
+  "unit_title": "Introduction to Project Management; Project Evaluation",
+  "name": "Project Success and Failure",
+  "keywords": []
+ },
+ {
+  "unit_no": 4,
+  "unit_title": "Introduction to Project Management; Project Evaluation",
+  "name": "Risk Evaluation",
+  "keywords": [
+   "risk evaluation"
+  ]
+ },
+ {
+  "unit_no": 4,
+  "unit_title": "Introduction to Project Management; Project Evaluation",
+  "name": "Setting Objectives",
+  "keywords": [
+   "smart objective"
+  ]
+ },
+ {
+  "unit_no": 4,
+  "unit_title": "Introduction to Project Management; Project Evaluation",
+  "name": "Some ways of categorizing Software Projects",
+  "keywords": [
+   "categories of software project"
+  ]
+ },
+ {
+  "unit_no": 4,
+  "unit_title": "Introduction to Project Management; Project Evaluation",
+  "name": "Stakeholders",
+  "keywords": []
+ },
+ {
+  "unit_no": 4,
+  "unit_title": "Introduction to Project Management; Project Evaluation",
+  "name": "Traditional versus Modern Project Management Practices",
+  "keywords": []
+ },
+ {
+  "unit_no": 5,
+  "unit_title": "Software Quality; Software Project Estimation",
+  "name": "Decomposition Techniques",
+  "keywords": [
+   "decomposition technique",
+   "sizing",
+   "siting"
+  ]
+ },
+ {
+  "unit_no": 5,
+  "unit_title": "Software Quality; Software Project Estimation",
+  "name": "Defining software quality",
+  "keywords": [
+   "software reliability"
+  ]
+ },
+ {
+  "unit_no": 5,
+  "unit_title": "Software Quality; Software Project Estimation",
+  "name": "Empirical Estimation Models",
+  "keywords": [
+   "cocomo",
+   "automated estimation"
+  ]
+ },
+ {
+  "unit_no": 5,
+  "unit_title": "Software Quality; Software Project Estimation",
+  "name": "Importance of software quality",
+  "keywords": [
+   "quality"
+  ]
+ },
+ {
+  "unit_no": 5,
+  "unit_title": "Software Quality; Software Project Estimation",
+  "name": "Observations on Estimation",
+  "keywords": [
+   "estimation",
+   "estimation technique"
+  ]
+ },
+ {
+  "unit_no": 5,
+  "unit_title": "Software Quality; Software Project Estimation",
+  "name": "Product versus process quality management",
+  "keywords": [
+   "quality management",
+   "iso 9001",
+   "bseniso9001",
+   "bseniso",
+   "cmm",
+   "seicmm",
+   "capability process"
+  ]
+ },
+ {
+  "unit_no": 5,
+  "unit_title": "Software Quality; Software Project Estimation",
+  "name": "Software quality models",
+  "keywords": [
+   "iso 9126",
+   "mccall",
+   "garvin",
+   "dromey",
+   "boehms model"
+  ]
+ },
+ {
+  "unit_no": 5,
+  "unit_title": "Software Quality; Software Project Estimation",
+  "name": "The place of software quality in project planning",
+  "keywords": [
+   "place of software quality"
+  ]
+ }
+]

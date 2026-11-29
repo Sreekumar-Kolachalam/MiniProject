@@ -12,7 +12,7 @@ Last updated: 2026-11-29.
 | 0.5 | Connect the AI service and deploy both | blocked | Code done and verified locally (web → AI → Supabase works, no token = 401). Waiting for your Supabase dev project, Render and Vercel setup to go live. |
 | 1.1 | Upload, storage and job queue | done | Same PDF twice = one paper; queued → processing → done (stub) shown live. Checked in the browser on local Supabase. |
 | 1.2 | Text extraction and question splitting | done | Gold set 109/109 (100%) on the 5 VTU papers; OR groups stored; scanned PDF → review "needs OCR". |
-| 1.3 | Topic tagging and review queue | in progress | |
+| 1.3 | Topic tagging and review queue | done (needs you for unseen accuracy) | Built and working; admin fix verified in the browser. Unseen-paper accuracy can't be measured until you add 2 unseen papers. |
 | 1.4 | OCR for scanned papers | todo | |
 | 2.1 | Topic-level analysis | todo | |
 | 2.2 | Shared-pool fallback | todo | |
@@ -211,3 +211,33 @@ Last updated: 2026-11-29.
 5. Pipeline: tag after splitting; the embedder is optional (env `EMBEDDINGS=off` or missing package → keyword + TF-IDF only), so CI stays light.
 6. Web `/admin/review` (admins only): untagged/low-confidence questions, topic dropdown grouped by unit, optional "add keyword", saves through `fix_question_tag`.
 7. `scripts/eval_tagger.py`: accuracy for the original 5 papers and for `tests/gold/unseen/` separately (unit agreement with the printed module as a proxy where topic labels don't exist yet).
+
+**Built**
+- Migration `20261129000005_tag_review.sql`: `questions.needs_review`; admin-only `review_queue()` and `fix_question_tag()` (topic must belong to the question's subject; optional keyword is added once, trimmed and lower case).
+- `seed.sql`: 71 keywords on 39 BCS501 topics (decision 0007).
+- `app/tagging/`: `text.py` (normalisation from the prototype), `embedder.py` (all-MiniLM-L6-v2, optional), `tagger.py` (keyword → TF-IDF → embedding, module hint, review threshold 0.5).
+- Pipeline: questions are tagged after splitting; saves `unit_id`, `topic_id`, `tag_method`, `tag_confidence`, `needs_review` and the 384-d embedding.
+- Web `/admin/review` (admins only): queue, topic dropdown grouped by unit with the printed module marked, optional keyword, save. `/subjects/*` and `/admin/*` now need login (the upload page wasn't protected before; the database already hid its data).
+- `scripts/eval_tagger.py` (original vs unseen papers, separately); draft topic labels for the 109 original questions in `tests/gold/topics/` (unverified).
+- `requirements-ml.txt` (optional PyTorch/sentence-transformers); Dockerfile `WITH_EMBEDDINGS` build flag (off by default for small hosts).
+- Tests: AI 104 (+18: tagger incl. real BCS501 examples, pipeline tagging/embeddings/no-syllabus), web 57 (+7: review helpers, review row), SQL `review_queue.sql` (8 checks).
+
+**Checks**
+- ✅ Admin can fix a tag in the review queue: in the browser, an admin set Q10b to "Empirical Estimation Models" with keyword "putnam"; the question became `manual`, 100% confident, left the queue, and the topic now has the keyword. Students get "admins only".
+- ⏳ Accuracy on unseen papers: **needs you** (no unseen papers yet). What we have:
+  - Original 5 papers (keywords tuned on them): unit 98.2% (107/109, vs the printed module), 0 sent to review.
+  - Same papers with only the official topic names (no tuned keywords): unit 89.9%, 2 to review. This is the fairer guess for new papers.
+  - Topic accuracy: not measurable until a person labels topics (drafts in `tests/gold/topics/`).
+- ✅ Local Supabase: a real paper → 22/22 questions tagged, 22 embeddings stored.
+
+**Weak**
+- On these papers the embedding stage never decides (keywords/TF-IDF always answer first), so its value is unproven.
+- Topic accuracy is unknown; unit accuracy uses the printed module as truth, which is itself sometimes wrong (the prototype's 2 "misses").
+- Keywords were moved from units to topics by Claude Code, not a teacher: worth a quick look.
+- The tagger reloads a subject's topics for every paper (fine at this size).
+
+**How you can verify unseen accuracy (when you have papers):**
+1. Put 2 new BCS501 PDFs in `prototype/papers/` (or anywhere) and run the parser to make draft gold files, as for the original 5. Save them in `services/ai/tests/gold/unseen/`, add a `"topic"` field (topic name) to every question, check by hand, and set `verified: true`.
+2. Run `.venv/bin/python -m scripts.eval_tagger`. Target: 85%+ topic, 95%+ unit.
+
+**In simple words:** Every question now gets matched to a syllabus topic, not just a unit. First we look for topic words and known keywords (like "COCOMO"), then for similar wording, then for similar meaning using a small AI model that runs on our own server. The module printed in the paper is used as a strong hint. If we're not confident, we don't guess: the question goes to an admin page where a person picks the topic, and can teach the system a new keyword at the same time.
