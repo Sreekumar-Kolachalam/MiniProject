@@ -17,6 +17,7 @@ from typing import Any
 import httpx
 
 from .config import get_settings
+from .ingest.pipeline import ingest_paper, set_paper_status
 from .supabase import Supabase
 
 log = logging.getLogger("studypilot.worker")
@@ -26,7 +27,6 @@ Handler = Callable[[Job, Supabase], Awaitable[None]]
 GiveUp = Callable[[Job, str, Supabase], Awaitable[None]]
 
 POLL_SECONDS = 3.0
-STUB_SECONDS = float(os.environ.get("INGEST_STUB_SECONDS", "2"))
 
 
 @dataclass(frozen=True)
@@ -35,23 +35,7 @@ class JobType:
     on_give_up: GiveUp | None = None  # called when the job has failed for good
 
 
-# -- ingest_paper (stub until Step 1.2) -----------------------------------------
-async def set_paper_status(
-    supabase: Supabase, paper_id: str, status: str, reason: str | None = None
-) -> None:
-    await supabase.update_as_service(
-        "papers", {"id": f"eq.{paper_id}"}, {"status": status, "status_reason": reason}
-    )
-
-
-async def ingest_paper(job: Job, supabase: Supabase) -> None:
-    """Stub: marks the paper processing, waits a moment, marks it done."""
-    paper_id = job["target_id"]
-    await set_paper_status(supabase, paper_id, "processing")
-    await asyncio.sleep(STUB_SECONDS)
-    await set_paper_status(supabase, paper_id, "done")
-
-
+# -- job types ---------------------------------------------------------------------
 async def ingest_paper_gave_up(job: Job, error: str, supabase: Supabase) -> None:
     await set_paper_status(supabase, job["target_id"], "failed", f"Processing failed: {error}")
 

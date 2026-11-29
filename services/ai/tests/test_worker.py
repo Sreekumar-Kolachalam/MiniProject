@@ -1,7 +1,6 @@
 import asyncio
 
 import httpx
-import pytest
 
 from app.config import Settings
 from app.supabase import Supabase
@@ -29,13 +28,16 @@ def run(fake: FakeSupabase, handlers: dict[str, JobType] | None = None) -> bool:
     return asyncio.run(go())
 
 
-@pytest.fixture(autouse=True)
-def no_stub_delay(monkeypatch: pytest.MonkeyPatch):
-    monkeypatch.setattr("app.worker.STUB_SECONDS", 0)
-
-
 def statuses(fake: FakeSupabase) -> list[str]:
     return [values["status"] for table, _, values in fake.patches if table == "papers"]
+
+
+async def ok(_job, _supabase):
+    return None
+
+
+async def boom(_job, _supabase):
+    raise RuntimeError("parser exploded")
 
 
 def test_empty_queue_does_nothing():
@@ -44,17 +46,13 @@ def test_empty_queue_does_nothing():
     assert [name for name, _ in fake.rpc_calls] == ["claim_job"]
 
 
-def test_ingest_stub_moves_paper_to_processing_then_done():
+def test_successful_job_is_finished():
     fake = FakeSupabase(claimable=[job()])
-    assert run(fake) is True
-    assert statuses(fake) == ["processing", "done"]
+    assert run(fake, {"ingest_paper": JobType(run=ok)}) is True
     assert [name for name, _ in fake.rpc_calls] == ["claim_job", "finish_job"]
 
 
 def test_handler_error_is_recorded_for_retry():
-    async def boom(_job, _supabase):
-        raise RuntimeError("parser exploded")
-
     fake = FakeSupabase(claimable=[job()], fail_job_result="queued")
     run(fake, {"ingest_paper": JobType(run=boom)})
     name, params = fake.rpc_calls[-1]
@@ -64,13 +62,13 @@ def test_handler_error_is_recorded_for_retry():
 
 
 def test_paper_is_marked_failed_after_last_attempt():
-    async def boom(_job, _supabase):
-        raise RuntimeError("still broken")
-
     fake = FakeSupabase(claimable=[job()], fail_job_result="failed")
-    run(fake, {"ingest_paper": JobType(run=boom, on_give_up=HANDLERS["ingest_paper"].on_give_up)})
+    give_up = HANDLERS["ingest_paper"].on_give_up
+    run(fake, {"ingest_paper": JobType(run=boom, on_give_up=give_up)})
     assert statuses(fake) == ["failed"]
-    assert fake.patches[-1][2]["status_reason"] == "Processing failed: RuntimeError: still broken"
+    assert (
+        fake.patches[-1][2]["status_reason"] == "Processing failed: RuntimeError: parser exploded"
+    )
 
 
 def test_unknown_job_type_fails_the_job():
@@ -78,3 +76,9 @@ def test_unknown_job_type_fails_the_job():
     run(fake)
     assert fake.rpc_calls[-1][0] == "fail_job"
     assert "unknown job type" in fake.rpc_calls[-1][1]["p_error"]
+
+
+def test_ingest_paper_is_the_real_pipeline():
+    from app.ingest.pipeline import ingest_paper
+
+    assert HANDLERS["ingest_paper"].run is ingest_paper

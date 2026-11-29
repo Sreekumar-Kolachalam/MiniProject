@@ -22,6 +22,8 @@ class FakeSupabase:
     rpc_calls: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
     patches: list[tuple[str, dict[str, str], dict[str, Any]]] = field(default_factory=list)
     claimable: list[dict[str, Any]] = field(default_factory=list)
+    inserted: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
+    deletes: list[tuple[str, dict[str, str]]] = field(default_factory=list)
     fail_job_result: str = "queued"
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
@@ -58,6 +60,14 @@ class FakeSupabase:
             table = path.removeprefix("/rest/v1/")
             if request.method == "PATCH":
                 self.patches.append((table, dict(request.url.params), json.loads(request.content)))
+                return httpx.Response(204)
+            if request.method == "POST":
+                self.inserted.setdefault(table, []).extend(json.loads(request.content))
+                return httpx.Response(201)
+            if request.method == "DELETE":
+                self.deletes.append((table, dict(request.url.params)))
+                if table == "questions":
+                    self.inserted["questions"] = []
                 return httpx.Response(204)
             return httpx.Response(200, json=self._select(table, request, is_service))
 

@@ -11,7 +11,7 @@ Last updated: 2026-11-29.
 | 0.4 | Login and onboarding | done | Magic link → onboarding → BCS501 on dashboard works locally; refresh keeps login. Google button built; needs your Google OAuth setup to work. |
 | 0.5 | Connect the AI service and deploy both | blocked | Code done and verified locally (web → AI → Supabase works, no token = 401). Waiting for your Supabase dev project, Render and Vercel setup to go live. |
 | 1.1 | Upload, storage and job queue | done | Same PDF twice = one paper; queued → processing → done (stub) shown live. Checked in the browser on local Supabase. |
-| 1.2 | Text extraction and question splitting | in progress | Gold set verified by the project lead (2026-11-29). |
+| 1.2 | Text extraction and question splitting | done | Gold set 109/109 (100%) on the 5 VTU papers; OR groups stored; scanned PDF → review "needs OCR". |
 | 1.3 | Topic tagging and review queue | todo | |
 | 1.4 | OCR for scanned papers | todo | |
 | 2.1 | Topic-level analysis | todo | |
@@ -178,3 +178,26 @@ Last updated: 2026-11-29.
 5. `app/ingest/pipeline.py`: the real `ingest_paper` job (download, extract, split, validate, replace the paper's questions, set status). No tagging yet.
 6. `tests/test_gold.py`: run the parser on the 5 real PDFs and compare with the verified gold files (100% required); `scripts/eval_parser.py` prints accuracy per paper.
 7. Unit tests for extract (scanned detection), the VTU rules (ported prototype tests), validation and the pipeline.
+
+**Built**
+- `app/ingest/extract.py`: PyMuPDF text per page; under 100 characters per page on average = "looks scanned".
+- `app/ingest/formats/vtu.py`: the prototype splitter, ported with type hints and all regexes in `PATTERNS`; `or_group()` pairs Q1/Q2, Q3/Q4, … and both sides get `is_or_alternative = true`. `formats/__init__.py` picks the rules by university (add a file per university).
+- `app/ingest/validate.py`: parts must add up to 20 per main question, every part needs marks and text, no duplicate parts, both sides of each OR choice present.
+- `app/ingest/pipeline.py`: the real `ingest_paper` job (replaces the 1.1 stub). PDF → text → questions → checks. Photos and scans → `review` "needs OCR"; unknown university → `review`; failed checks → `review` with the reasons (questions still saved for the reviewer); otherwise `done`. Re-processing replaces a paper's questions.
+- Migration `20261129000004_question_module.sql`: `questions.module_no` (the module printed in the paper, a hint for Step 1.3) and one row per (paper, question, part).
+- `app/ingest/gold.py` + `tests/test_gold.py` + `scripts/eval_parser.py` (accuracy per paper).
+- Tests: AI 86 (+34: VTU rules ported from the prototype, OR groups, validation, scanned detection, pipeline incl. a real paper, scans, photos, bad marks, broken PDF, missing file, re-processing; gold test).
+
+**Checks**
+- ✅ Gold-set test passes: 109/109 sub-questions (100%) on the 5 VTU papers (`eval_parser`: every paper 100%).
+- ✅ OR groups are stored: on local Supabase a real paper was saved with 22 questions, `or_group` Q1/Q2 … Q9/Q10, every main question = 20 marks, status `done`.
+- ✅ A scanned PDF goes to `review` with reason "needs OCR" (local Supabase and unit tests).
+- ✅ ruff, pytest; SQL tests (RLS, job queue, lock) after `supabase db reset`.
+
+**Weak**
+- The gold files were made from the prototype's own output and checked by hand, so 100% mainly proves the port is faithful. The real test is new papers in Step 1.3 (`tests/gold/unseen/`).
+- Only VTU's layout is supported; another university's paper goes to review.
+- The "looks scanned" rule is a simple character count. A scan with a typed header page could slip through, though its marks check would then fail and send it to review.
+- Lesson learned: a leftover worker from Step 1.1 kept running old code and took test jobs. The lock test now refuses to run while a worker is running.
+
+**In simple words:** The worker can now actually read a question paper. It pulls the text out of the PDF and uses the VTU rules to find each module, question and sub-part with its marks. It also notes that Q1 and Q2 are an either/or choice, so later we only count one side. Then it checks every main question adds up to 20 marks. If anything looks off, or the PDF is a scan we can't read yet, the paper goes to "review" with the reason instead of being trusted. On the 5 checked papers it gets all 109 sub-questions exactly right.

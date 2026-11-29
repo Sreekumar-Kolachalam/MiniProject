@@ -17,3 +17,9 @@ select = ["E", "F", "I", "B", "UP", "ANN"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+filterwarnings = [
+    # third-party noise on newer Pythons, not our code
+    "ignore::DeprecationWarning:pymupdf",
+    "ignore:builtin type (SwigPy|swigvarlink):DeprecationWarning",
+    "ignore::DeprecationWarning:fastapi.testclient",
+]

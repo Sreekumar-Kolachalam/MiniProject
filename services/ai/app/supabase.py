@@ -91,6 +91,22 @@ class Supabase:
         )
         self._check(response, f"update {table}")
 
+    async def insert_as_service(self, table: str, rows: list[dict[str, Any]]) -> None:
+        if not rows:
+            return
+        response = await self._client.post(
+            f"{self._url}/rest/v1/{table}",
+            headers={**self._service_headers(), "Prefer": "return=minimal"},
+            json=rows,
+        )
+        self._check(response, f"insert {table}")
+
+    async def delete_as_service(self, table: str, match: dict[str, str]) -> None:
+        response = await self._client.delete(
+            f"{self._url}/rest/v1/{table}", headers=self._service_headers(), params=match
+        )
+        self._check(response, f"delete {table}")
+
     async def _rpc(self, function: str, params: dict[str, Any]) -> httpx.Response:
         response = await self._client.post(
             f"{self._url}/rest/v1/rpc/{function}", headers=self._service_headers(), json=params

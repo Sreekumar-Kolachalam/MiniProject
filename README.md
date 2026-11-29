@@ -52,6 +52,7 @@ cp .env.example .env            # server-only secrets live here
 .venv/bin/python -m app.worker             # background jobs (second terminal)
 ```
 Checks: `.venv/bin/ruff check .`, `.venv/bin/ruff format --check .`, `.venv/bin/pytest`.
+Parser accuracy per paper against the gold set: `.venv/bin/python -m scripts.eval_parser`.
 
 ## Deployment
 Two services, one Supabase project. Do these in order.
