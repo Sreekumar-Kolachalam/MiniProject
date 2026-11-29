@@ -22,7 +22,7 @@ Last updated: 2026-11-29.
 | 3.1 | Notes sharing | done | Notes appear under topics and can be voted on (checked in the browser with two students). |
 | 3.2 | Announcements and verification | done | A deadline confirmed by 3 students shows on everyone's plan (checked live). Reps are made by an admin (decision 0011). |
 | 3.3 | Notifications | done (needs you: keys; web push needs approval) | Email + Telegram + schedules + idempotency built and tested; "plan on Telegram at 7 AM" needs your bot token. |
-| 3.4 | Answer-format guides and search | todo | |
+| 3.4 | Answer-format guides and search | done | Searching 'cocomo' returns the COCOMO questions, the topic and the COCOMO notes (checked live). Fixed a Step 2.1 repeats bug on the way. |
 | 4.1 | Security and privacy hardening | todo | |
 | 4.2 | Optional AI layer | todo | |
 | 5.1 | College knowledge base and assistant | todo | |
@@ -314,6 +314,8 @@ Last updated: 2026-11-29.
 - Paper dates are year + exam type only, so two papers from the same year have no clear order.
 - Old-scheme weighting needs `papers.scheme_year`, which nothing sets yet (the upload form could ask later).
 
+> **Correction (found in Step 3.4):** the repeated-question numbers above were wrong. Repeat detection chained unrelated questions into big clusters (COCOMO, agile and quality-model questions in one "asked 5 times" group). Fixed in 3.4: on the same 5 papers, "Explain COCOMO II model." is asked **2** times (2025, 2026), and there are 21 real repeat clusters (top: generic process framework ×3, quality management systems ×3, requirement engineering tasks ×3).
+
 **In simple words:** For each subject we now count which topics come up, how many marks they carry per paper, which exact questions keep repeating across years, and whether a topic is asked more or less lately. Because VTU lets you answer only one side of each OR choice, we count each OR pair once, so a paper is worth 100 marks, not 200. The result is saved, and it is recalculated automatically whenever a new paper finishes processing.
 
 ### 2.2 Shared-pool fallback
@@ -520,3 +522,38 @@ Last updated: 2026-11-29.
 - Telegram linking works through a webhook, so local testing needs a tunnel (or a polling mode, not built).
 
 **In simple words:** StudyPilot can now remind students. At 7 AM it sends today's plan; it warns 3 days before, 1 day before and on the morning of a trusted deadline; and it tells the class when an announcement becomes confirmed. Messages go by email and/or Telegram (students link Telegram with a short code), never during their quiet hours, and never twice. It switches on as soon as you add the Resend and Telegram keys.
+
+### 3.4 Answer-format guides and search
+**Plan**
+1. Migration: full-text search columns (generated `tsvector` + GIN index) on questions, notes and syllabus topics; `example_answers` (for a question or a topic; only reps/faculty/admins add them; readable like the question; votes keep a score); `search_content()` runs **as the student** so RLS hides private papers/notes, combining full-text rank with embedding similarity when a query embedding is given; filters by subject, unit and type.
+2. AI service `GET /search?q=&subject_id=&unit_no=&type=`: embeds the query (if the model is on) and calls `search_content` with the student's token.
+3. Web: rule-based answer guides (command word + marks → structure; from the architecture's table), shown next to questions; `/search` page with filters and sources (paper year, uploader, votes); `/questions/[id]` with the guide and example answers (votes; reps/faculty can add).
+4. Tests: template selection, search ranking basics ("cocomo" → COCOMO questions and notes first, private notes hidden, filters), example-answer rules.
+
+**Built**
+- Migration `…000011_search_answers.sql`: generated full-text columns + GIN indexes on questions, notes (title weighted above text) and topics (name + keywords); `example_answers` (question or topic; only reps/faculty/admins add; readable like the question; author edits/deletes; votes keep a score); `search_content()` runs as the student (RLS hides private papers/notes), ranks full-text (shorter, focused text higher; well-voted notes higher) plus embedding similarity when given, filters by subject/unit/type.
+- AI service `GET /search?q=&subject_id=&unit_no=&type=`: adds the query embedding when the model is on; calls the search with the student's token.
+- Web: `lib/answer-guide.ts` (command word + marks → structure, per the architecture table: define, differentiate, illustrate, numerical, short note, list, explain), shown on search results, repeated questions and question pages; `/search` (filters, one ranked list, source: paper year / uploader / votes / syllabus); `/questions/[id]` (guide + example answers with votes; reps/faculty can add); "Search" on the dashboard.
+- **Bug fix (Step 2.1):** repeat clusters no longer chain (each question must match the cluster's first question), questions on different topics are never repeats, and similarity needs the same key words *and* a similar overall question (analysis version 3, so cached results are recomputed).
+- Tests: SQL `search.sql` (13 checks), AI 222 (+8 incl. two repeat regressions), web 143 (+18).
+
+**Checks**
+- ✅ Searching 'cocomo' returns the right questions and notes (local Supabase, 5 real papers + a shared note, embeddings on): Explain COCOMO II model. (2025), Explain the COCOMO II model. (2026), the topic "Empirical Estimation Models", and "COCOMO II cheat sheet" (notes by Asha). A private note with "COCOMO" in it never appears for another student (SQL test). "how to estimate software cost" (no shared keyword) still finds estimation questions through embeddings.
+- ✅ Answer guide shown on the question page ("Explain (10 marks)" → 5 steps).
+
+**Weak**
+- No real senior/topper example answers yet (the build guide's "you do first"); the feature waits for reps/faculty to add them. Images in example answers are not supported yet (text only).
+- Search has no rate limit yet (Step 4.1) and no typo tolerance ("cocmo" finds nothing).
+- Guides are rules, not personalised; numerical detection only knows a few patterns.
+
+**In simple words:** Next to every question students now see how to structure the answer, based on its command word and marks: for example, a 10-mark "explain" gets introduction, 6–8 points, a diagram, an example and a conclusion. Class reps and faculty can add model answers that others vote on. A search page finds questions, notes and syllabus topics in one list, showing where each came from, and it understands meaning as well as exact words. While testing search we also found and fixed a bug that had grouped unrelated questions as "repeats".
+
+---
+
+## Phase 3 summary (Community and reminders)
+
+**What works:** students share notes per topic with votes, reputation and reporting; post deadlines that become trusted after 3 confirmations (or a rep) and then show on everyone's plan; get a 7 AM plan and deadline reminders by email/Telegram (once keys are added); and search questions, notes and topics with answer-format guides next to every question. Admins moderate reports and can ban abusers.
+
+**How to try it:** as in Phase 2, plus open BCS501 → Notes, the dashboard's Announcements and Search, Settings → Reminders, `/admin/moderation` (admin role).
+
+**What's weak / needs you:** Telegram + Resend keys (and a public URL for the bot webhook), web-push approval (`pywebpush`), senior example answers, rep role assignment, real usage by a class; no rate limits yet (Step 4.1).

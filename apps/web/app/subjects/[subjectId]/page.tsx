@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { TopicHeatmap } from "@/components/analysis/topic-heatmap";
+import { AnswerGuide } from "@/components/guide/answer-guide";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getAnalysis } from "@/lib/ai";
@@ -139,6 +140,7 @@ function AnalysisSections({ analysis }: { analysis: Analysis }) {
                 <p className="mt-1 text-xs text-muted-foreground">
                   Asked {r.times_asked} times · {r.years.join(", ")}
                 </p>
+                <AnswerGuide question={r.text} marks={null} compact />
               </li>
             ))}
           </ul>

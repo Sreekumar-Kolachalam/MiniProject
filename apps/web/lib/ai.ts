@@ -209,3 +209,32 @@ export function prepareAnnouncement(
 ): Promise<PreparedAnnouncement> {
   return aiRequest("/announcements/prepare", accessToken, preparedSchema, { method: "POST", body: JSON.stringify(body) }, fetchImpl);
 }
+
+export const searchResultSchema = z.object({
+  kind: z.enum(["question", "note", "topic"]),
+  id: z.string(),
+  title: z.string(),
+  snippet: z.string().nullable(),
+  subject_id: z.string(),
+  subject_code: z.string(),
+  unit_no: z.number().nullable(),
+  topic_name: z.string().nullable(),
+  year: z.number().nullable(),
+  source: z.string().nullable(),
+  votes: z.number(),
+  score: z.number(),
+});
+export type SearchResult = z.infer<typeof searchResultSchema>;
+const searchResponseSchema = z.object({ query: z.string(), results: z.array(searchResultSchema) });
+
+export function searchContent(
+  accessToken: string,
+  params: { q: string; subject_id?: string; unit_no?: number; type?: string },
+  fetchImpl: typeof fetch = fetch,
+): Promise<z.infer<typeof searchResponseSchema>> {
+  const qs = new URLSearchParams({ q: params.q });
+  if (params.subject_id) qs.set("subject_id", params.subject_id);
+  if (params.unit_no) qs.set("unit_no", String(params.unit_no));
+  if (params.type) qs.set("type", params.type);
+  return aiRequest(`/search?${qs}`, accessToken, searchResponseSchema, { method: "GET", cache: "no-store" }, fetchImpl);
+}

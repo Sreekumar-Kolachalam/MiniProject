@@ -23,7 +23,7 @@ from .trends import topic_trends
 
 EXAM_ORDER = {"model": 0, "regular": 1, "makeup": 2}  # within a year
 # Bump when the result's shape or rules change: older cached results are then recomputed.
-ANALYSIS_VERSION = 2
+ANALYSIS_VERSION = 3  # 3: repeat detection no longer chains unrelated questions
 MAX_REPEATS = 25
 
 

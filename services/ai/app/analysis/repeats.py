@@ -7,7 +7,8 @@ from rapidfuzz import fuzz
 from ..tagging.text import normalize
 
 EMBEDDING_THRESHOLD = 0.85
-FUZZY_THRESHOLD = 85
+FUZZY_THRESHOLD = 90
+MIN_WHOLE_MATCH = 60
 
 
 @dataclass(frozen=True)
@@ -21,11 +22,21 @@ class Q:
 
 
 def _similar(a: Q, b: Q, embedding_threshold: float, fuzzy_threshold: float) -> bool:
+    # Questions tagged to different topics are never the same question.
+    if a.topic_id and b.topic_id and a.topic_id != b.topic_id:
+        return False
     if a.embedding and b.embedding:
         cosine = sum(x * y for x, y in zip(a.embedding, b.embedding, strict=True))
         if cosine >= embedding_threshold:
             return True
-    return fuzz.token_set_ratio(normalize(a.text), normalize(b.text)) >= fuzzy_threshold
+    # token_set_ratio: the same key words, in any order ("COCOMO-II model with an example").
+    # token_sort_ratio as a floor: a short question whose words are merely a subset of a long
+    # one ("Explain the following: ...") is not the same question.
+    x, y = normalize(a.text), normalize(b.text)
+    return (
+        fuzz.token_set_ratio(x, y) >= fuzzy_threshold
+        and fuzz.token_sort_ratio(x, y) >= MIN_WHOLE_MATCH
+    )
 
 
 def find_repeats(
@@ -33,33 +44,34 @@ def find_repeats(
     embedding_threshold: float = EMBEDDING_THRESHOLD,
     fuzzy_threshold: float = FUZZY_THRESHOLD,
 ) -> list[dict]:
-    """Clusters of similar questions that appear in at least two different papers."""
-    parent = list(range(len(questions)))
+    """Clusters of similar questions that appear in at least two different papers.
 
-    def find(i: int) -> int:
-        while parent[i] != i:
-            parent[i] = parent[parent[i]]
-            i = parent[i]
-        return i
+    Each cluster is led by its first question; a question joins a cluster only if it is
+    similar to that leader (no chaining A~B~C into one cluster when A and C differ).
+    """
+    clusters: list[list[Q]] = []
+    for q in sorted(questions, key=lambda x: (x.year, x.paper_id, x.id)):
+        home = next(
+            (
+                c
+                for c in clusters
+                if q.paper_id not in {m.paper_id for m in c}
+                and _similar(c[0], q, embedding_threshold, fuzzy_threshold)
+            ),
+            None,
+        )
+        if home is None:
+            clusters.append([q])
+        else:
+            home.append(q)
 
-    for i, a in enumerate(questions):
-        for j in range(i + 1, len(questions)):
-            b = questions[j]
-            if a.paper_id != b.paper_id and _similar(a, b, embedding_threshold, fuzzy_threshold):
-                parent[find(i)] = find(j)
-
-    groups: dict[int, list[Q]] = {}
-    for i, q in enumerate(questions):
-        groups.setdefault(find(i), []).append(q)
-
-    clusters = []
-    for members in groups.values():
+    out = []
+    for members in clusters:
         papers = {q.paper_id for q in members}
         if len(papers) < 2:
             continue
-        members.sort(key=lambda q: q.year)
         topics = [q.topic_id for q in members if q.topic_id]
-        clusters.append(
+        out.append(
             {
                 "text": min((q.text for q in members), key=len),
                 "times_asked": len(papers),
@@ -68,5 +80,5 @@ def find_repeats(
                 "questions": [{"id": q.id, "year": q.year, "text": q.text} for q in members],
             }
         )
-    clusters.sort(key=lambda c: (-c["times_asked"], c["text"]))
-    return clusters
+    out.sort(key=lambda c: (-c["times_asked"], c["text"]))
+    return out

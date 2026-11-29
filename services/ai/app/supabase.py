@@ -62,6 +62,17 @@ class Supabase:
         )
         return self._check(response, f"read {table}").json()
 
+    async def rpc_as_user(
+        self, access_token: str, function: str, params: dict[str, Any]
+    ) -> list[dict[str, Any]]:
+        """Call a database function as the student (RLS applies inside invoker functions)."""
+        response = await self._client.post(
+            f"{self._url}/rest/v1/rpc/{function}",
+            headers=self._user_headers(access_token),
+            json=params,
+        )
+        return self._check(response, f"rpc {function}").json()
+
     async def insert_as_user(
         self, access_token: str, table: str, rows: list[dict[str, Any]]
     ) -> list[dict[str, Any]]:

@@ -153,3 +153,45 @@ def test_heatmap_matrix_counts_each_or_group_once():
     assert matrix["scrum"] == {"p1": 20.0, "p2": 20.0}
     cols = paper_columns(frame(rows), {"p1": "regular", "p2": "makeup"})
     assert [c["label"] for c in cols] == ["2024 regular", "2025 makeup"]
+
+
+def test_repeats_do_not_chain_unrelated_questions_together():
+    """Regression: 'Explain the following: ...' questions used to glue COCOMO, agile and
+    quality-model questions into one 'asked 5 times' cluster."""
+    qs = [
+        Q("c1", "p1", 2025, "Explain COCOMO II model.", "cocomo"),
+        Q("c2", "p2", 2026, "Explain the COCOMO II model.", "cocomo"),
+        Q(
+            "m1",
+            "p1",
+            2025,
+            "Explain the following : i) McCall model ii) Garvin's Quality Dimensions.",
+            "quality",
+        ),
+        Q(
+            "m2",
+            "p3",
+            2025,
+            "Explain the following software quality models. "
+            "i) Garvin's quality dimensions ii) McCall's Model.",
+            "quality",
+        ),
+        Q(
+            "a1",
+            "p2",
+            2026,
+            "Explain the following : i) Adaptive software development ii) SCRUM",
+            "agile",
+        ),
+        Q("x1", "p3", 2025, "Explain the following agile process models.", None),
+    ]
+    clusters = {frozenset(q["id"] for q in c["questions"]) for c in find_repeats(qs)}
+    assert frozenset({"c1", "c2"}) in clusters
+    assert frozenset({"m1", "m2"}) in clusters
+    assert all(not ({"c1", "c2"} & c and c - {"c1", "c2"}) for c in clusters)  # COCOMO stays alone
+
+
+def test_questions_on_different_topics_are_never_repeats():
+    a = Q("a", "p1", 2024, "Explain the spiral model.", "spiral")
+    b = Q("b", "p2", 2025, "Explain the spiral model.", "waterfall")
+    assert find_repeats([a, b]) == []

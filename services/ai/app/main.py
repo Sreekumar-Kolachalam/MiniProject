@@ -16,6 +16,7 @@ from .config import get_settings
 from .notes import router as notes_router
 from .papers import router as papers_router
 from .plans import router as plans_router
+from .search import router as search_router
 from .subjects import router as subjects_router
 from .supabase import Supabase
 from .telegram import router as telegram_router
@@ -48,6 +49,7 @@ def create_app(allowed_origins: list[str]) -> FastAPI:
     app.include_router(notes_router)
     app.include_router(announcements_router)
     app.include_router(telegram_router)
+    app.include_router(search_router)
     return app
 
 
