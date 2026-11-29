@@ -10,6 +10,7 @@ import asyncio
 import logging
 import os
 import socket
+import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
@@ -20,6 +21,8 @@ from .analysis.service import analyse_subject
 from .config import get_settings
 from .ingest.pipeline import ingest_paper, set_paper_status
 from .notes import ingest_note, ingest_note_gave_up
+from .notify.senders import EmailSender, TelegramSender
+from .notify.service import Senders, tick
 from .supabase import Supabase
 
 log = logging.getLogger("studypilot.worker")
@@ -29,6 +32,7 @@ Handler = Callable[[Job, Supabase], Awaitable[None]]
 GiveUp = Callable[[Job, str, Supabase], Awaitable[None]]
 
 POLL_SECONDS = 3.0
+NOTIFY_EVERY = 300.0  # seconds between notification ticks (create + send)
 
 
 @dataclass(frozen=True)
@@ -83,9 +87,18 @@ class Worker:
         if status == "failed" and job_type and job_type.on_give_up:
             await job_type.on_give_up(job, error, self.supabase)
 
-    async def run_forever(self, poll_seconds: float = POLL_SECONDS) -> None:
+    async def run_forever(
+        self, poll_seconds: float = POLL_SECONDS, senders: Senders | None = None
+    ) -> None:
         log.info("worker %s started", self.worker_id)
+        last_notify = 0.0
         while True:
+            if senders is not None and time.monotonic() - last_notify >= NOTIFY_EVERY:
+                last_notify = time.monotonic()
+                try:
+                    await tick(self.supabase, senders)
+                except Exception:  # noqa: BLE001 - notifications must not stop the job loop
+                    log.exception("notification tick failed")
             try:
                 did_work = await self.run_once()
             except Exception:  # noqa: BLE001 - e.g. database briefly unreachable
@@ -99,8 +112,18 @@ async def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)  # don't log every poll request
     worker_id = f"{socket.gethostname()}-{os.getpid()}"
+    settings = get_settings()
     async with httpx.AsyncClient(timeout=30) as client:
-        await Worker(Supabase(get_settings(), client), HANDLERS, worker_id).run_forever()
+        senders = Senders(
+            email=EmailSender(settings.resend_api_key, settings.resend_from, client)
+            if settings.resend_api_key and settings.resend_from
+            else None,
+            telegram=TelegramSender(settings.telegram_bot_token, client)
+            if settings.telegram_bot_token
+            else None,
+        )
+        worker = Worker(Supabase(settings, client), HANDLERS, worker_id)
+        await worker.run_forever(senders=senders)
 
 
 if __name__ == "__main__":

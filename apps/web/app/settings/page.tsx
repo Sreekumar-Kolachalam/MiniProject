@@ -1,6 +1,11 @@
 import Link from "next/link";
+import { connection } from "next/server";
+import { Suspense } from "react";
+
+import { createClient } from "@/lib/supabase/server";
 
 import { DeleteAccount } from "./delete-account";
+import { NotificationSettings, type Prefs } from "./notification-settings";
 
 export const metadata = { title: "Settings · StudyPilot" };
 
@@ -9,10 +14,29 @@ export default function SettingsPage() {
     <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-6 p-6">
       <Link href="/dashboard" className="text-sm text-muted-foreground underline">← Your subjects</Link>
       <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
+      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+        <Reminders />
+      </Suspense>
       <p className="text-sm">
         Read how we use your data in the <Link href="/privacy" className="underline">privacy notice</Link>.
       </p>
       <DeleteAccount />
     </main>
   );
+}
+
+async function Reminders() {
+  await connection();
+  const supabase = await createClient();
+  const { data } = await supabase.from("notification_prefs").select("*").maybeSingle();
+  const prefs: Prefs = {
+    email_enabled: data?.email_enabled ?? true,
+    telegram_enabled: data?.telegram_enabled ?? true,
+    plan_reminders: data?.plan_reminders ?? true,
+    deadline_reminders: data?.deadline_reminders ?? true,
+    quiet_hours_start: data?.quiet_hours_start?.slice(0, 5) ?? null,
+    quiet_hours_end: data?.quiet_hours_end?.slice(0, 5) ?? null,
+    telegram_linked: Boolean(data?.telegram_chat_id),
+  };
+  return <NotificationSettings initial={prefs} />;
 }

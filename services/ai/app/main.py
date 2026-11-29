@@ -18,6 +18,7 @@ from .papers import router as papers_router
 from .plans import router as plans_router
 from .subjects import router as subjects_router
 from .supabase import Supabase
+from .telegram import router as telegram_router
 
 SERVICE_NAME = "studypilot-ai"
 VERSION = "0.1.0"
@@ -46,6 +47,7 @@ def create_app(allowed_origins: list[str]) -> FastAPI:
     app.include_router(account_router)
     app.include_router(notes_router)
     app.include_router(announcements_router)
+    app.include_router(telegram_router)
     return app
 
 

@@ -19,3 +19,11 @@ services:
         sync: false
       - key: ALLOWED_ORIGINS   # e.g. https://studypilot.vercel.app,http://localhost:3000
         sync: false
+      - key: RESEND_API_KEY      # optional: email notifications
+        sync: false
+      - key: RESEND_FROM
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN  # optional: Telegram notifications
+        sync: false
+      - key: TELEGRAM_WEBHOOK_SECRET
+        sync: false

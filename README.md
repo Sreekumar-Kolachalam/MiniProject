@@ -82,6 +82,15 @@ Two services, one Supabase project. Do these in order.
 3. After the first deploy, put the Vercel URL into Render's `ALLOWED_ORIGINS` and Supabase's redirect URLs.
 4. Check: log in on the live URL; the dashboard's "AI service connection" card says "Connected".
 
+### 4. Notifications (optional, decision 0012)
+- **Email:** create a Resend account, verify a sending domain, then set `RESEND_API_KEY` and `RESEND_FROM` (e.g. `StudyPilot <plans@yourdomain>`) on the AI service and worker.
+- **Telegram:** talk to @BotFather → `/newbot` → copy the token into `TELEGRAM_BOT_TOKEN`; pick any long random `TELEGRAM_WEBHOOK_SECRET`; set `NEXT_PUBLIC_TELEGRAM_BOT_USERNAME` on Vercel. Then point the bot at the AI service once:
+  ```bash
+  curl "https://api.telegram.org/bot<TOKEN>/setWebhook?url=https://<render-app>.onrender.com/telegram/webhook&secret_token=<SECRET>"
+  ```
+  Students link their chat in Settings → Telegram (one-time code).
+- The worker sends due notifications every 5 minutes (daily plan 07:00 IST, deadline alerts, newly confirmed announcements). Without keys it records them as "skipped".
+
 ## CI
 `.github/workflows/ci.yml` runs lint and tests for the web app and the AI service on every push.
 

@@ -21,7 +21,7 @@ Last updated: 2026-11-29.
 | 2.5 | MVP launch to one class | done (needs you for the launch) | App side ready: analytics (off until a key is set), privacy draft, account deletion, feedback, launch checklist. Real launch = your steps in docs/launch.md. |
 | 3.1 | Notes sharing | done | Notes appear under topics and can be voted on (checked in the browser with two students). |
 | 3.2 | Announcements and verification | done | A deadline confirmed by 3 students shows on everyone's plan (checked live). Reps are made by an admin (decision 0011). |
-| 3.3 | Notifications | todo | |
+| 3.3 | Notifications | done (needs you: keys; web push needs approval) | Email + Telegram + schedules + idempotency built and tested; "plan on Telegram at 7 AM" needs your bot token. |
 | 3.4 | Answer-format guides and search | todo | |
 | 4.1 | Security and privacy hardening | todo | |
 | 4.2 | Optional AI layer | todo | |
@@ -488,3 +488,35 @@ Last updated: 2026-11-29.
 - No in-app way to request rep status yet (an admin sets the role).
 
 **In simple words:** Students can share deadlines like "IA-2 on 12/12". The app reads the date (in Indian day/month order) and asks the poster to check it, and warns if the same thing was already posted. A post starts as "unconfirmed"; when 3 different classmates confirm it, or a class rep posts or approves it, it becomes trusted and shows on everyone's plan. Fake or wrong posts can be reported; admins can remove them and ban repeat offenders.
+
+### 3.3 Notifications
+**Plan**
+1. Migration: Telegram link fields on `notification_prefs` (chat id never writable by students; one-time link codes via `create_telegram_link_code()`, linked by the bot through `link_telegram()`); `notifications` get a unique `idempotency_key`, `status`, `channel`, `error`, `attempts`; students can only read their notifications; `claim_notifications()` (SKIP LOCKED) for the sender.
+2. `app/notify/rules.py` (pure): which notifications to create at a given moment (daily plan 07:00 IST, deadline alerts −3d/−1d/day-of, newly trusted announcements), quiet-hours shifting, message text.
+3. `app/notify/senders.py`: Resend email and Telegram sendMessage over httpx; switched off without keys.
+4. `app/notify/service.py`: `tick()` creates due notifications (idempotent) and sends claimed ones; failures retry up to 3 times. The worker runs `tick()` every few minutes.
+5. `POST /telegram/webhook` (secret header) links accounts from "/start CODE".
+6. Settings: channel toggles, reminder toggles, quiet hours, Telegram link code.
+7. Tests for rules, idempotency, senders, webhook; SQL tests for the new rules.
+
+**Built**
+- Migration `…000010_notifications.sql`: Telegram link (students can't set a chat id; `create_telegram_link_code()`, bot-only `link_telegram()`); notifications get a unique `idempotency_key`, `status`, `channels`, `error`, `attempts`; students can only read their own; `claim_notifications()` (SKIP LOCKED).
+- `app/notify/rules.py` (pure): daily plan at 07:00 IST, deadline alerts at 07:00 on −3d/−1d/day-of, newly confirmed/official announcements (not to the author), recipients = the subject's branch+semester in that college, quiet hours, message text.
+- `app/notify/senders.py`: Resend email and Telegram sendMessage over httpx (no new packages).
+- `app/notify/service.py`: `tick()` = create due notifications (duplicates ignored by key) + send claimed ones over enabled channels; retry 3× every 10 min; "skipped" if no channel. The worker runs it every 5 minutes.
+- `POST /telegram/webhook` (secret header): "/start CODE" links the chat and replies.
+- Web Settings → Reminders: plan/deadline toggles, email/Telegram toggles, quiet hours, Telegram link code.
+- README: Resend + BotFather + setWebhook steps; `render.yaml` env vars.
+- Tests: SQL `notifications.sql` (17 checks), AI 214 (+17: schedule times, late/never-twice windows, recipients, quiet hours incl. overnight, text, sending/skipping/retry/give-up, webhook secret/link/bad code), web 125 (+3).
+
+**Checks**
+- 👤 "You receive tomorrow's plan on Telegram at 7 AM": **needs you** to create the bot and set `TELEGRAM_BOT_TOKEN` / `TELEGRAM_WEBHOOK_SECRET` (README → Notifications). What was checked instead: on local Supabase a real `tick()` created the daily plan, the 3-days-before deadline alert and the new-announcement message; a second tick created no duplicates; without keys all three were marked "skipped". Telegram/Resend calls were tested against mock servers.
+- Bug found and fixed: saving settings used insert-or-update, which needed update permission on `user_id` (now granted; RLS still pins it to you, with a test).
+
+**Weak**
+- Web push isn't built (needs `pywebpush` approval + VAPID keys).
+- Email needs the recipient's address from the Auth admin API for each message (fine at class size).
+- The worker must be running for any notification to go out.
+- Telegram linking works through a webhook, so local testing needs a tunnel (or a polling mode, not built).
+
+**In simple words:** StudyPilot can now remind students. At 7 AM it sends today's plan; it warns 3 days before, 1 day before and on the morning of a trusted deadline; and it tells the class when an announcement becomes confirmed. Messages go by email and/or Telegram (students link Telegram with a short code), never during their quiet hours, and never twice. It switches on as soon as you add the Resend and Telegram keys.

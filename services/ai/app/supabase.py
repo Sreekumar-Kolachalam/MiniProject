@@ -129,13 +129,15 @@ class Supabase:
         self._check(response, f"insert {table}")
 
     async def upsert_as_service(
-        self, table: str, rows: list[dict[str, Any]], on_conflict: str
+        self, table: str, rows: list[dict[str, Any]], on_conflict: str, ignore: bool = False
     ) -> None:
+        """Insert rows; on a key clash either update (default) or skip them (ignore=True)."""
+        resolution = "ignore-duplicates" if ignore else "merge-duplicates"
         response = await self._client.post(
             f"{self._url}/rest/v1/{table}",
             headers={
                 **self._service_headers(),
-                "Prefer": "resolution=merge-duplicates,return=minimal",
+                "Prefer": f"resolution={resolution},return=minimal",
             },
             params={"on_conflict": on_conflict},
             json=rows,
@@ -178,6 +180,12 @@ class Supabase:
                 if len(data) > max_bytes:
                     break
             return bytes(data)
+
+    async def user_email(self, user_id: str) -> str | None:
+        response = await self._client.get(
+            f"{self._url}/auth/v1/admin/users/{user_id}", headers=self._service_headers()
+        )
+        return response.json().get("email") if response.status_code == 200 else None
 
     async def delete_user(self, user_id: str) -> None:
         """Delete a login (Supabase Auth admin API). Profile rows cascade from it."""

@@ -19,6 +19,10 @@ class Settings(BaseModel):
     supabase_anon_key: str
     supabase_service_role_key: str = ""
     allowed_origins: list[str] = []
+    resend_api_key: str = ""
+    resend_from: str = ""
+    telegram_bot_token: str = ""
+    telegram_webhook_secret: str = ""
 
 
 def parse_env_file(text: str) -> dict[str, str]:
@@ -48,6 +52,10 @@ def load_settings(environ: dict[str, str], env_file_text: str = "") -> Settings:
         supabase_anon_key=merged["SUPABASE_ANON_KEY"],
         supabase_service_role_key=merged.get("SUPABASE_SERVICE_ROLE_KEY", ""),
         allowed_origins=split_origins(merged.get("ALLOWED_ORIGINS", "")),
+        resend_api_key=merged.get("RESEND_API_KEY", ""),
+        resend_from=merged.get("RESEND_FROM", ""),
+        telegram_bot_token=merged.get("TELEGRAM_BOT_TOKEN", ""),
+        telegram_webhook_secret=merged.get("TELEGRAM_WEBHOOK_SECRET", ""),
     )
 
 
