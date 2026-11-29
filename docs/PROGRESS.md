@@ -9,7 +9,7 @@ Last updated: 2026-11-29.
 | 0.2 | Repository skeleton and CLAUDE.md | blocked | Built; both apps start and all lint/tests pass locally. Waiting for a push to see CI green on GitHub. |
 | 0.3 | Database schema and security rules | done | `supabase db reset` works; 27/27 RLS checks pass on local Supabase. You verify: seed in Studio (needs Docker file sharing, see notes). |
 | 0.4 | Login and onboarding | done | Magic link → onboarding → BCS501 on dashboard works locally; refresh keeps login. Google button built; needs your Google OAuth setup to work. |
-| 0.5 | Connect the AI service and deploy both | todo | |
+| 0.5 | Connect the AI service and deploy both | blocked | Code done and verified locally (web → AI → Supabase works, no token = 401). Waiting for your Supabase dev project, Render and Vercel setup to go live. |
 | 1.1 | Upload, storage and job queue | todo | |
 | 1.2 | Text extraction and question splitting | todo | |
 | 1.3 | Topic tagging and review queue | todo | |
@@ -106,3 +106,32 @@ Last updated: 2026-11-29.
 
 **In simple words:** Students can now log in with an email link (Google is wired up but needs a key from you). The first time, they pick university, college, branch and semester, and we save that to their profile. The dashboard then shows that semester's subjects, which is BCS501 for VTU CSE sem 5. A small "proxy" runs before every page: it keeps the login fresh and sends logged-out visitors to the login page. The app can also be installed on a phone's home screen.
 - Weak: topic `keywords` seeded empty (prototype keywords are per unit; fill in Step 1.3). Papers have no `status_reason` column and jobs have no lock columns yet (Steps 1.1/1.2).
+
+### 0.5 Connect the AI service and deploy both
+**Plan**
+1. `app/config.py`: settings from environment (+ a tiny `.env` reader, no new dependency); service-role key loaded here only.
+2. `app/auth.py`: every protected route needs `Authorization: Bearer <access token>`; the token is checked with Supabase Auth (`/auth/v1/user`) over httpx; missing/invalid -> 401.
+3. `GET /me`: returns the caller's profile, read with the caller's own token so RLS still applies (least privilege; service role not needed here).
+4. CORS: only origins listed in `ALLOWED_ORIGINS`.
+5. Tests with a fake Supabase (httpx MockTransport): no token / bad token -> 401, good token -> profile, CORS allow/deny, `.env` parsing.
+6. `apps/web/lib/ai.ts`: typed client (zod-checked responses) that sends the user's access token; a "Connection check" card on the dashboard calls `/me` from the browser.
+7. `services/ai/Dockerfile` + `.dockerignore`, root `render.yaml`, README deployment section (Render + Vercel + env vars). Build the image locally.
+
+**Built**
+- `services/ai/app/config.py` (env + local `.env`, service-role key only here), `app/supabase.py` (Auth + PostgREST over httpx), `app/auth.py` (`current_user` dependency: Bearer token checked with Supabase Auth, else 401), `GET /me` (profile read with the caller's token so RLS applies), CORS limited to `ALLOWED_ORIGINS`.
+- `apps/web/lib/ai.ts`: typed client (zod-validated) that sends the user's access token; dashboard card "AI service connection" calls `/me` from the browser.
+- `services/ai/Dockerfile` (Python 3.11 slim, non-root user, `$PORT`), `.dockerignore`, root `render.yaml` (Docker, Singapore, `/health` check, secrets `sync: false`), README "Deployment" section.
+- Tests: AI 19 (401 without/with bad token, profile returned, profile read with the user's token not service role, 404 without profile, CORS allow/deny, env parsing); web 32 (incl. 3 for the AI client).
+
+**Checks**
+- ✅ Locally: logged in → dashboard shows "Connected. The AI service sees you as … (student, Demo Institute of Technology)" (browser → CORS → AI → Supabase).
+- ✅ Calling the AI service without a token returns 401 (dev server and the Docker image). Image runs as non-root.
+- ✅ ruff, pytest, eslint, tsc, vitest, next build.
+- ⏳ "The live web app shows data returned by the live AI service": needs the hosted Supabase project + Render + Vercel (steps in README > Deployment).
+
+**Weak**
+- Each request asks Supabase Auth to check the token (one extra network call). Fine now; later we can verify the JWT locally with Supabase's public keys.
+- Render's free plan sleeps when idle, so the first call after a break is slow (~1 min).
+- The service-role key is loaded but not used yet (first use: background jobs in 1.1).
+
+**In simple words:** The web app and the AI service can now talk to each other safely. When the dashboard calls the AI service, it sends the student's login token; the AI service checks that token with Supabase and refuses anyone without a valid one (401). It then reads the student's profile using their own token, so the database's security rules still apply. We also packaged the AI service as a Docker image and wrote the settings for Render and Vercel so it can go live.

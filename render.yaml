@@ -1,0 +1,21 @@
+# Render blueprint for the AI service. In Render: New > Blueprint > pick this repo.
+# Secrets are NOT stored here (sync: false): you paste them in the Render dashboard.
+services:
+  - type: web
+    name: studypilot-ai
+    runtime: docker
+    rootDir: services/ai
+    dockerfilePath: ./Dockerfile
+    region: singapore        # closest Render region to India
+    plan: free
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: ALLOWED_ORIGINS   # e.g. https://studypilot.vercel.app,http://localhost:3000
+        sync: false

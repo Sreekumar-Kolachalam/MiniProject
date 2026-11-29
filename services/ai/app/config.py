@@ -1,0 +1,57 @@
+"""Service settings, read from environment variables.
+
+Secrets (the Supabase service-role key) live only here, on the server.
+For local development a `services/ai/.env` file is read too; real environment
+variables always win over the file.
+"""
+
+import os
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic import BaseModel
+
+ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
+
+
+class Settings(BaseModel):
+    supabase_url: str
+    supabase_anon_key: str
+    supabase_service_role_key: str = ""
+    allowed_origins: list[str] = []
+
+
+def parse_env_file(text: str) -> dict[str, str]:
+    """Parse simple KEY=VALUE lines. Ignores blanks, comments and malformed lines."""
+    values: dict[str, str] = {}
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        values[key.strip()] = value.strip().strip("\"'")
+    return values
+
+
+def split_origins(value: str) -> list[str]:
+    """'a, b,,c' -> ['a', 'b', 'c'] (trailing slashes removed)."""
+    return [o.strip().rstrip("/") for o in value.split(",") if o.strip()]
+
+
+def load_settings(environ: dict[str, str], env_file_text: str = "") -> Settings:
+    merged = {**parse_env_file(env_file_text), **environ}
+    missing = [k for k in ("SUPABASE_URL", "SUPABASE_ANON_KEY") if not merged.get(k)]
+    if missing:
+        raise RuntimeError(f"Missing environment variables: {', '.join(missing)}")
+    return Settings(
+        supabase_url=merged["SUPABASE_URL"].rstrip("/"),
+        supabase_anon_key=merged["SUPABASE_ANON_KEY"],
+        supabase_service_role_key=merged.get("SUPABASE_SERVICE_ROLE_KEY", ""),
+        allowed_origins=split_origins(merged.get("ALLOWED_ORIGINS", "")),
+    )
+
+
+@lru_cache
+def get_settings() -> Settings:
+    text = ENV_FILE.read_text() if ENV_FILE.exists() else ""
+    return load_settings(dict(os.environ), text)

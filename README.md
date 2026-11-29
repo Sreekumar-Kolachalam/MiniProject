@@ -50,6 +50,33 @@ cp .env.example .env            # server-only secrets live here
 ```
 Checks: `.venv/bin/ruff check .`, `.venv/bin/ruff format --check .`, `.venv/bin/pytest`.
 
+## Deployment
+Two services, one Supabase project. Do these in order.
+
+### 1. Supabase (hosted dev project)
+1. Create the project `studypilot-dev` (region: Mumbai if offered).
+2. Push the schema from your machine:
+   ```bash
+   supabase login
+   supabase link --project-ref <your-project-ref>
+   supabase db push
+   ```
+   Then run `supabase/seed.sql` once in the dashboard SQL editor.
+3. Authentication > URL configuration: Site URL = your Vercel URL; add `https://<your-vercel-app>.vercel.app/**` and `http://localhost:3000/**` to Redirect URLs.
+4. Project Settings > API: copy the project URL, the anon (public) key and the service-role key.
+
+### 2. AI service on Render
+1. Render > New > Blueprint > this repo (uses `render.yaml`, Docker, health check `/health`).
+2. Set the environment variables: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `ALLOWED_ORIGINS` (your Vercel URL, comma-separated if more than one).
+3. Check: `https://<render-app>.onrender.com/health` returns `{"status":"ok",...}` and `/me` without a token returns 401.
+   The free plan sleeps when idle; the first request after a while takes ~1 minute.
+
+### 3. Web app on Vercel
+1. Vercel > Add New > Project > this repo, **Root Directory = `apps/web`** (framework: Next.js).
+2. Environment variables: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_AI_SERVICE_URL` (the Render URL). **Never** add the service-role key here.
+3. After the first deploy, put the Vercel URL into Render's `ALLOWED_ORIGINS` and Supabase's redirect URLs.
+4. Check: log in on the live URL; the dashboard's "AI service connection" card says "Connected".
+
 ## CI
 `.github/workflows/ci.yml` runs lint and tests for the web app and the AI service on every push.
 

@@ -8,6 +8,7 @@ import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/ca
 import type { Subject } from "@/lib/onboarding";
 import { createClient } from "@/lib/supabase/server";
 
+import { AiConnectionCheck } from "./ai-connection-check";
 export const metadata = { title: "Dashboard · StudyPilot" };
 
 export default function DashboardPage() {
@@ -92,6 +93,7 @@ async function DashboardContent() {
           </li>
         ))}
       </ul>
+      <AiConnectionCheck />
       <Link href="/onboarding" className="text-sm text-muted-foreground underline">
         Change college, branch or semester
       </Link>

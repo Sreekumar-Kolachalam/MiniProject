@@ -1,12 +1,40 @@
 """StudyPilot AI / data service entry point."""
 
-from fastapi import FastAPI
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from typing import Annotated
+
+import httpx
+from fastapi import Depends, FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+
+from .auth import CurrentUser, current_user, get_supabase
+from .config import get_settings
+from .supabase import Supabase
 
 SERVICE_NAME = "studypilot-ai"
 VERSION = "0.1.0"
 
-app = FastAPI(title="StudyPilot AI service", version=VERSION)
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    async with httpx.AsyncClient(timeout=10) as client:
+        app.state.http = client
+        yield
+
+
+def create_app(allowed_origins: list[str]) -> FastAPI:
+    app = FastAPI(title="StudyPilot AI service", version=VERSION, lifespan=lifespan)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=allowed_origins,
+        allow_methods=["GET", "POST"],
+        allow_headers=["Authorization", "Content-Type"],
+    )
+    app.get("/health")(health)
+    app.get("/me")(me)
+    return app
 
 
 class Health(BaseModel):
@@ -15,7 +43,43 @@ class Health(BaseModel):
     version: str
 
 
-@app.get("/health")
+class College(BaseModel):
+    id: str
+    name: str
+
+
+class Me(BaseModel):
+    id: str
+    email: str | None
+    name: str | None
+    role: str
+    branch: str | None
+    semester: int | None
+    reputation: int
+    college: College | None
+
+
 def health() -> Health:
-    """Liveness check used by local dev, CI and the hosting platform."""
+    """Liveness check used by local dev, CI and the hosting platform. No auth."""
     return Health(status="ok", service=SERVICE_NAME, version=VERSION)
+
+
+async def me(
+    user: Annotated[CurrentUser, Depends(current_user)],
+    supabase: Annotated[Supabase, Depends(get_supabase)],
+) -> Me:
+    """The caller's own profile. Used by the web app as a connection check."""
+    profile = await supabase.get_profile(user.access_token, user.id)
+    if profile is None:
+        raise HTTPException(status_code=404, detail="Profile not found")
+    return Me(email=user.email, **profile)
+
+
+def _origins() -> list[str]:
+    try:
+        return get_settings().allowed_origins
+    except RuntimeError:
+        return []  # settings errors surface on the first request that needs them
+
+
+app = create_app(_origins())
