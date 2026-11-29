@@ -1,0 +1,27 @@
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+
+export default function Home() {
+  return (
+    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center gap-6 p-6">
+      <h1 className="text-3xl font-semibold tracking-tight">StudyPilot</h1>
+      <Card>
+        <CardHeader>
+          <CardTitle>Study smarter for your exams</CardTitle>
+          <CardDescription>
+            See which topics your past papers ask most, then get a day-by-day
+            plan for the time you have.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="text-muted-foreground">
+          Login and onboarding arrive in the next step.
+        </CardContent>
+      </Card>
+    </main>
+  );
+}
