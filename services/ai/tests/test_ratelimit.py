@@ -24,7 +24,7 @@ def api(make_client: Callable[..., TestClient], fake: FakeSupabase) -> TestClien
 
 
 def test_every_limited_action_has_a_sane_limit() -> None:
-    assert set(LIMITS) == {"papers", "notes", "plans", "search", "analysis", "prepare"}
+    assert set(LIMITS) == {"papers", "notes", "plans", "search", "analysis", "prepare", "assistant"}
     for limit in LIMITS.values():
         assert limit.count > 0 and limit.window_seconds in (HOUR, DAY)
 

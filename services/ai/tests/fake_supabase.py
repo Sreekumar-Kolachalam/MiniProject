@@ -68,8 +68,12 @@ class FakeSupabase:
                 return httpx.Response(400, json={"error": "not_found"})
             return httpx.Response(200, content=self.objects[key])
 
-        if path == "/rest/v1/rpc/search_content" and token == GOOD_TOKEN:
-            return httpx.Response(200, json=self.table_rows.get("search_content", []))
+        if (
+            path in ("/rest/v1/rpc/search_content", "/rest/v1/rpc/kb_search")
+            and token == GOOD_TOKEN
+        ):
+            name = path.removeprefix("/rest/v1/rpc/")
+            return httpx.Response(200, json=self.table_rows.get(name, []))
         if path.startswith("/rest/v1/rpc/"):
             if not is_service:
                 return httpx.Response(403)

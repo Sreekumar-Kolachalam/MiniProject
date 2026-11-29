@@ -25,7 +25,7 @@ Last updated: 2026-11-29.
 | 3.4 | Answer-format guides and search | done | Searching 'cocomo' returns the COCOMO questions, the topic and the COCOMO notes (checked live). Fixed a Step 2.1 repeats bug on the way. |
 | 4.1 | Security and privacy hardening | done | RLS on every table, two-user test on all private tables, rate limits (429), metadata stripping and redaction, dependency audit clean. Prod Supabase settings check needs you. |
 | 4.2 | Optional AI layer | done (needs you) | Opt-in features, cache, 20/day, kill switch, parse fallback; AI off changes nothing. Needs your model: Ollama install or API key + approval for the `anthropic` package. |
-| 5.1 | College knowledge base and assistant | todo | |
+| 5.1 | College knowledge base and assistant | done (needs you) | Eval 25/30 (83%), held-out half 10/15; "I don't know" 5/6. Needs your college documents and fresh test questions. |
 
 ---
 
@@ -622,3 +622,56 @@ Last updated: 2026-11-29.
 - No streaming: long answers arrive in one piece after a few seconds.
 
 **In simple words:** We added optional AI helpers: a plain-words explanation of your week, "explain this topic simply", a written search answer that cites where each fact came from, and an example answer for a question. They are off unless the server has a model, the admins haven't pulled the kill switch, and the student turned them on. Each student gets 20 a day, repeated questions are answered from a cache, and names, emails and USNs are stripped before anything is sent. With AI off, the app works exactly as before.
+
+---
+
+## Phase 4 summary (Security and the optional AI layer)
+
+**What works:** every table has RLS and a two-user test covers every private table; rate limits answer 429; shared files lose their metadata and shared text loses USNs, phones and emails; optional AI helpers (off by default, 20/day, cached, with a kill switch) that never replace the deterministic features.
+
+**What's weak / needs you:** a real model (Ollama install, or an API key plus approval for the `anthropic` package), checking the production Supabase settings, an outside security review before a wide launch.
+
+### 5.1 College knowledge base and assistant
+**Plan**
+1. Decision 0015 (admins keep documents, "I don't know" rule, demo data for the fictional seed college).
+2. Migration: `kb_documents` (college, title, source URL, text, last updated, verified by; admins write, own college reads), `kb_chunks` (text, full-text, embedding); a trigger queues re-indexing on every change; `kb_search()` (hybrid, runs as the student, includes confirmed/official announcements).
+3. Worker job `ingest_kb_document`: redact, chunk, embed, replace chunks.
+4. `POST /assistant/ask`: retrieve, keep only relevant hits, answer from them with citations (title + last updated); none → "I don't know" + who to ask; AI on → written answer from the same sources.
+5. Web: `/admin/knowledge` to add/update documents; `/assistant` chat page linked from the dashboard.
+6. Eval: 30 questions (24 answerable, 6 not) on the demo documents; script reports accuracy and the "I don't know" rate (dev/test split).
+7. Tests: chunking, relevance rule, answer extraction, endpoint (known / unknown / AI), RLS (other college can't read).
+
+**Built**
+- Migration `…000014_college_assistant.sql`: `kb_documents` (admins write, students read their own college's), `kb_chunks` (full-text + embedding, readable only through a readable document); triggers record the admin as `verified_by` and queue re-indexing on every change; `kb_search()` runs as the student (any query word, ranked, plus embeddings) and includes confirmed/official announcements only.
+- `app/assistant/`: chunking (~700 chars, paragraph/sentence aware, "Dr." doesn't end a sentence), the relevance rule and "who to ask", the `ingest_kb_document` worker job (redacts phones/emails first), `ask()` shared by the API and the eval.
+- `POST /assistant/ask` (60/hour): answers from the best source sentences with citations (title + last-updated date + link); nothing relevant → "I don't know" + who to ask; students with AI on get a written answer from the same sources, and the model's own "I don't know" is passed through.
+- Web: `/assistant` ("Ask the college" on the dashboard), `/admin/knowledge` (add/edit documents, indexing status).
+- Eval: `scripts/eval_assistant.py` + 30 questions (24 answerable, 6 not) on DEMO documents for the fictional seed college (`tests/fixtures/kb_demo/`).
+- Tests: SQL `assistant.sql` (10 checks); AI 299 (+16); web 162 (+10).
+
+**Checks**
+- ✅ Eval accuracy is reported (search mode, no model, after a fresh reset): **25/30 (83%)**. Dev half (used to fix one bug) 15/15; **held-out test half 10/15 (67%)**. Answerable 20/24; "I don't know" 5/6.
+- ⚠️ Unknown questions get "I don't know", not a guess: 5 of 6. The miss: "Who is the head of the mechanical department?" answered with the CSE head (most words matched). Not tuned away, because that question is in the test half.
+- ✅ In the browser (local stack): "When do the semester end exams start?" → "…start on 14 December 2026" with two dated sources; "What is the Wi-Fi password?" → "I don't know… Please ask the college office or your class rep."
+- ✅ A student of another college cannot read or search the documents (SQL test).
+
+**Weak**
+- Test misses: paraphrases ("apply" vs "Applications", "how long" vs "within 7 days"), a shared generic word pulling in the wrong document ("fee" → hostel fee for a revaluation-fee question), and the topic swap above. Ideas: stemming, ranking relevant hits by key-word coverage, an "unseen distinctive word" check; measure on new questions.
+- Only demo documents; real accuracy needs your college's documents and new questions written by someone else.
+- No PDF upload for documents yet (paste text). With AI on, answer quality is unmeasured.
+
+**In simple words:** Students can now ask college questions ("When do exams start?") and get an answer taken only from documents an admin has added, with the document name and date shown. If the answer isn't in them, the assistant says "I don't know" and suggests who to ask instead of guessing. On a 30-question test with sample documents it got 25 right; on the 15 questions we didn't tune on it got 10, and it guessed once when it should have said "I don't know".
+
+---
+
+## Phase 5 summary and the whole build
+
+All 21 build-guide steps are built and tested. Everything runs locally (database, AI service, worker, web app) with AI off by default.
+
+**Everything that needs you (one list):**
+1. **Accounts and keys:** Supabase dev + prod projects (then `supabase db push`, run `seed.sql`, check Auth settings), Render (AI service + a background worker), Vercel; optionally Google login, PostHog, Resend (email), Telegram bot.
+2. **Optional AI:** install Ollama for local use, and/or create an API key with a monthly spend limit and approve the `anthropic` Python package (not on the allowed list).
+3. **Approvals:** `pywebpush` if you want browser push notifications.
+4. **Real data:** 2 unseen BCS501 papers with topic labels (honest accuracy), 3-5 real scans/photos, senior example answers, your college's public documents for the assistant (and who keeps them updated), plus 30 new assistant questions written by someone who hasn't seen the docs.
+5. **People:** assign class reps/admins, a classmate timing test, launch to one class (`docs/launch.md`).
+6. **Reviews:** privacy page text, `docs/decisions/0006`-`0015`, `docs/security.md`.

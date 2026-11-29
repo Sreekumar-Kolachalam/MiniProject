@@ -31,6 +31,7 @@ LIMITS: dict[str, Limit] = {
     "search": Limit(120, HOUR, "searches this hour"),
     "analysis": Limit(120, HOUR, "analysis requests this hour"),
     "prepare": Limit(60, HOUR, "announcement checks this hour"),
+    "assistant": Limit(60, HOUR, "assistant questions this hour"),
 }
 
 

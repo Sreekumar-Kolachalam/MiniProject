@@ -18,6 +18,7 @@ from typing import Any
 import httpx
 
 from .analysis.service import analyse_subject
+from .assistant.service import ingest_kb_document, ingest_kb_document_gave_up
 from .config import get_settings
 from .ingest.pipeline import ingest_paper, set_paper_status
 from .notes import ingest_note, ingest_note_gave_up
@@ -50,6 +51,7 @@ HANDLERS: dict[str, JobType] = {
     "ingest_paper": JobType(run=ingest_paper, on_give_up=ingest_paper_gave_up),
     "analyse_subject": JobType(run=analyse_subject),
     "ingest_note": JobType(run=ingest_note, on_give_up=ingest_note_gave_up),
+    "ingest_kb_document": JobType(run=ingest_kb_document, on_give_up=ingest_kb_document_gave_up),
 }
 
 

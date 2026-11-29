@@ -1,0 +1,41 @@
+{
+  "note": "DEMO data for the fictional 'Demo Institute of Technology' from supabase/seed.sql. Not a real college. Used only for tests and the assistant eval.",
+  "documents": [
+    {
+      "title": "About the institute (DEMO)",
+      "source_url": "https://demo-institute.example/about",
+      "last_updated": "2026-07-01",
+      "body": "Demo Institute of Technology is affiliated to Visvesvaraya Technological University (VTU), Belagavi, and was founded in 1998.\n\nThe principal of the institute is Dr. Meera Rao. The vice principal is Dr. Arun Kulkarni.\n\nThe head of the Computer Science and Engineering department is Dr. Kavya Shetty. The CSE department office is in Block B, second floor.\n\nThe college office is open from 9:30 AM to 4:30 PM, Monday to Saturday. It is closed on the second and fourth Saturdays."
+    },
+    {
+      "title": "Academic calendar 2026-27, odd semester (DEMO)",
+      "source_url": "https://demo-institute.example/calendar",
+      "last_updated": "2026-08-10",
+      "body": "Classes for the odd semester (3rd, 5th and 7th semesters) begin on 18 August 2026.\n\nThe first internal assessment (IA-1) is held from 22 September to 26 September 2026. IA-2 is held from 27 October to 31 October 2026. IA-3 is held from 24 November to 28 November 2026.\n\nThe last working day of the odd semester is 5 December 2026. Semester end examinations (SEE) start on 14 December 2026.\n\nThe Dasara break is from 19 October to 24 October 2026. The college annual fest, Tarang, is on 6 and 7 November 2026."
+    },
+    {
+      "title": "Examination rules (DEMO)",
+      "source_url": "https://demo-institute.example/exam-rules",
+      "last_updated": "2026-08-01",
+      "body": "Students need at least 85 percent attendance in each course to be eligible for the semester end examination. Students with attendance between 75 and 85 percent may apply for condonation with a medical certificate.\n\nThe internal assessment (CIE) is worth 50 marks and the semester end examination (SEE) is worth 50 marks. A student must score at least 40 percent in CIE to be eligible for SEE.\n\nHall tickets are issued by the exam section three days before the SEE begins. Students must carry the hall ticket and the college ID card to every exam.\n\nMobile phones, smart watches and programmable calculators are not allowed in the exam hall. Students arriving more than 30 minutes late are not allowed to write the exam.\n\nApplications for photocopy and revaluation of answer scripts must be made within 7 days of the result announcement, through the exam section. The revaluation fee is 400 rupees per course."
+    },
+    {
+      "title": "Central library (DEMO)",
+      "source_url": "https://demo-institute.example/library",
+      "last_updated": "2026-06-15",
+      "body": "The central library is on the ground floor of Block A. It is open from 8:30 AM to 8:00 PM on working days and from 9:00 AM to 1:00 PM on Saturdays. It is closed on Sundays and public holidays.\n\nUndergraduate students can borrow up to 4 books at a time for 14 days. A fine of 2 rupees per day is charged for each late book.\n\nThe digital library has VTU e-Shodha Sindhu access and past question papers. Students can use it with their library card."
+    },
+    {
+      "title": "Hostel and fees (DEMO)",
+      "source_url": "https://demo-institute.example/hostel",
+      "last_updated": "2026-05-20",
+      "body": "Separate hostels are available for boys and girls inside the campus. The hostel gate closes at 9:00 PM. Students returning later must inform the warden in advance.\n\nThe hostel fee for 2026-27 is 95,000 rupees per year, including food. Mess timings: breakfast 7:00 to 8:30 AM, lunch 12:30 to 2:00 PM, dinner 7:30 to 9:00 PM.\n\nThe tuition fee must be paid before 31 August 2026. A late fee of 500 rupees applies after the due date. Fees can be paid online through the college fee portal or by demand draft at the accounts office."
+    },
+    {
+      "title": "Training and placement cell (DEMO)",
+      "source_url": "https://demo-institute.example/placements",
+      "last_updated": "2026-07-25",
+      "body": "The training and placement cell is in Block C, first floor. The placement officer is Mr. Rohan Desai.\n\nStudents become eligible for campus placements in the 7th semester. A minimum CGPA of 6.0 with no active backlogs is required for most companies.\n\nAptitude training for 5th semester students runs every Saturday from 10:00 AM to 1:00 PM. Internship letters are signed by the head of department after approval by the placement cell."
+    }
+  ]
+}

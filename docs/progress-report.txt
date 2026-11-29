@@ -16,8 +16,8 @@ Phase 0  Foundation                    0.1-0.5   Built. Going live needs your Su
 Phase 1  Papers in, questions out      1.1-1.4   Built. Real unseen papers and real scans still needed.
 Phase 2  Analysis and study plan (MVP) 2.1-2.5   Built. Launch to a class needs you.
 Phase 3  Community and reminders       3.1-3.4   Built. Telegram and email keys needed.
-Phase 4  Security and optional AI      4.1-4.2   4.1 built (security pass). 4.2 in progress.
-Phase 5  College assistant             5.1       Not started.
+Phase 4  Security and optional AI      4.1-4.2   Built. A real AI model needs you.
+Phase 5  College assistant             5.1       Built. Real college documents need you.
 
 
 WHAT THE APP DOES TODAY
@@ -130,3 +130,13 @@ KNOWN WEAK SPOTS
 
 
 Full step-by-step details: docs/PROGRESS.md
+
+
+UPDATE (later the same day)
+---------------------------
+All 21 steps are now built. Phase 4 added a security pass (rate limits, metadata
+and USN/phone removal, a two-user test on every private table) and optional AI
+helpers that are off by default. Phase 5 added "Ask the college": answers only
+from admin-added documents, with sources, or "I don't know". On sample documents
+it scored 25/30 (10/15 on the half not used for tuning). The full list of what
+needs you is at the end of docs/PROGRESS.md.

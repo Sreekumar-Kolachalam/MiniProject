@@ -12,6 +12,7 @@ from pydantic import BaseModel
 from .account import router as account_router
 from .ai import router as ai_router
 from .announcements import router as announcements_router
+from .assistant.router import router as assistant_router
 from .auth import CurrentUser, current_user, get_supabase
 from .config import get_settings
 from .notes import router as notes_router
@@ -52,6 +53,7 @@ def create_app(allowed_origins: list[str]) -> FastAPI:
     app.include_router(telegram_router)
     app.include_router(search_router)
     app.include_router(ai_router)
+    app.include_router(assistant_router)
     return app
 
 
