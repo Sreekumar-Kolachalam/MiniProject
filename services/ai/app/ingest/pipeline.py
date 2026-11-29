@@ -11,7 +11,8 @@ Errors (network, missing file) are raised so the worker retries the job.
 from typing import Any
 
 from ..files import MAX_UPLOAD_BYTES
-from ..supabase import Supabase
+from ..privacy import clean_stored_file, redact
+from ..supabase import PAPERS_BUCKET, Supabase
 from ..tagging.embedder import Embedder, default_embedder
 from ..tagging.tagger import Tagger, TagResult, Topic
 from .extract import ExtractError, extract_pdf
@@ -107,7 +108,7 @@ def question_rows(
             "module_no": q.module,
             "q_no": str(q.q_no),
             "part": q.part or None,
-            "text": q.text,
+            "text": redact(q.text),
             "marks": q.marks,
             "is_or_alternative": q.is_or_alternative,
             "or_group": q.or_group,
@@ -181,6 +182,7 @@ async def _parse(
     data = await supabase.download(path, MAX_UPLOAD_BYTES)
     if data is None:
         raise IngestError(f"file {path} not found in storage")
+    data = await clean_stored_file(supabase, PAPERS_BUCKET, path, data)
 
     university = university_of(paper)
     fmt = get_format(university)

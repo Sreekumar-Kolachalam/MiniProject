@@ -7,12 +7,13 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from .analysis.student import analysis_for_student
 from .auth import CurrentUser, current_user, get_supabase
+from .ratelimit import rate_limit
 from .supabase import Supabase
 
 router = APIRouter(prefix="/subjects", tags=["subjects"])
 
 
-@router.get("/{subject_id}/analysis")
+@router.get("/{subject_id}/analysis", dependencies=[Depends(rate_limit("analysis"))])
 async def subject_analysis(
     subject_id: UUID,
     user: Annotated[CurrentUser, Depends(current_user)],

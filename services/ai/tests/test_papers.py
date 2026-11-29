@@ -46,7 +46,7 @@ def test_new_upload_creates_a_queued_paper_and_job(api: TestClient, fake: FakeSu
     assert response.json()["status"] == "queued"
     assert response.json()["duplicate"] is False
     assert len(fake.papers) == 1 and len(fake.jobs) == 1
-    name, params = fake.rpc_calls[0]
+    name, params = next(c for c in fake.rpc_calls if c[0] == "register_paper")
     assert name == "register_paper"
     assert params["p_file_hash"] == sha256_hex(PDF)
     assert params["p_visibility"] == "shared"
@@ -63,7 +63,7 @@ def test_same_pdf_twice_creates_one_paper(api: TestClient, fake: FakeSupabase):
 
 def test_share_off_registers_a_private_paper(api: TestClient, fake: FakeSupabase):
     api.post("/papers", json=body(upload(fake), share=False), headers=AUTH)
-    assert fake.rpc_calls[0][1]["p_visibility"] == "private"
+    assert next(p for n, p in fake.rpc_calls if n == "register_paper")["p_visibility"] == "private"
 
 
 def test_file_type_is_checked_by_content(api: TestClient, fake: FakeSupabase):

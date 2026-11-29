@@ -32,6 +32,8 @@ class FakeSupabase:
     my_private_papers: list[dict[str, Any]] = field(default_factory=list)
     topics: dict[str, str] = field(default_factory=dict)  # topic_id -> subject_id
     notes: dict[str, dict[str, Any]] = field(default_factory=dict)
+    replaced: list[str] = field(default_factory=list)
+    rate_counts: dict[tuple[str, str], int] = field(default_factory=dict)
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path
@@ -56,6 +58,10 @@ class FakeSupabase:
             if request.method == "DELETE":
                 self.deleted.append(key)
                 self.objects.pop(key, None)
+                return httpx.Response(200)
+            if request.method == "PUT":
+                self.replaced.append(key)
+                self.objects[key] = request.content
                 return httpx.Response(200)
             if key not in self.objects:
                 return httpx.Response(400, json={"error": "not_found"})
@@ -164,6 +170,12 @@ class FakeSupabase:
                 "file_hash": params["p_file_hash"],
             }
             return httpx.Response(200, json=[{"note_id": note_id, "duplicate": False}])
+        if name == "hit_rate_limit":
+            key = (params["p_user"], params["p_action"])
+            if self.rate_counts.get(key, 0) >= params["p_limit"]:
+                return httpx.Response(200, json=False)
+            self.rate_counts[key] = self.rate_counts.get(key, 0) + 1
+            return httpx.Response(200, json=True)
         if name == "claim_job":
             return httpx.Response(200, json=[self.claimable.pop(0)] if self.claimable else [])
         if name == "enqueue_job":

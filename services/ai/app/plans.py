@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from .auth import CurrentUser, current_user, get_supabase
 from .planner.service import create_plans, replan, today_ist
+from .ratelimit import rate_limit
 from .supabase import Supabase
 
 router = APIRouter(prefix="/plans", tags=["plans"])
@@ -20,7 +21,7 @@ class PlanRequest(BaseModel):
     start_date: date | None = None
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, dependencies=[Depends(rate_limit("plans"))])
 async def new_plan(
     body: PlanRequest,
     user: Annotated[CurrentUser, Depends(current_user)],
@@ -43,7 +44,7 @@ async def new_plan(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
-@router.post("/{plan_id}/replan")
+@router.post("/{plan_id}/replan", dependencies=[Depends(rate_limit("plans"))])
 async def replan_plan(
     plan_id: UUID,
     user: Annotated[CurrentUser, Depends(current_user)],

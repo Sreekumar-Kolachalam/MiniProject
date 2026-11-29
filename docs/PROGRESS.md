@@ -23,7 +23,7 @@ Last updated: 2026-11-29.
 | 3.2 | Announcements and verification | done | A deadline confirmed by 3 students shows on everyone's plan (checked live). Reps are made by an admin (decision 0011). |
 | 3.3 | Notifications | done (needs you: keys; web push needs approval) | Email + Telegram + schedules + idempotency built and tested; "plan on Telegram at 7 AM" needs your bot token. |
 | 3.4 | Answer-format guides and search | done | Searching 'cocomo' returns the COCOMO questions, the topic and the COCOMO notes (checked live). Fixed a Step 2.1 repeats bug on the way. |
-| 4.1 | Security and privacy hardening | todo | |
+| 4.1 | Security and privacy hardening | done | RLS on every table, two-user test on all private tables, rate limits (429), metadata stripping and redaction, dependency audit clean. Prod Supabase settings check needs you. |
 | 4.2 | Optional AI layer | todo | |
 | 5.1 | College knowledge base and assistant | todo | |
 
@@ -557,3 +557,37 @@ Last updated: 2026-11-29.
 **How to try it:** as in Phase 2, plus open BCS501 → Notes, the dashboard's Announcements and Search, Settings → Reminders, `/admin/moderation` (admin role).
 
 **What's weak / needs you:** Telegram + Resend keys (and a public URL for the bot webhook), web-push approval (`pywebpush`), senior example answers, rep role assignment, real usage by a class; no rate limits yet (Step 4.1).
+
+### 4.1 Security and privacy hardening
+**Plan**
+1. Catalog check: every table in `public` must have RLS on (fails the test if someone adds a table without it).
+2. Extend the two-user test to every private table (exams, topic_confidence, study_plans, plan_tasks, notifications, notification_prefs, votes, flags, feedback, paper_uploads, confirmations): read, insert-as-other, update and delete of the other student's rows.
+3. Rate limits (decision 0013): `rate_events` + `hit_rate_limit()` for AI-service endpoints (429 + Retry-After) and triggers for direct inserts (PostgREST turns `PT429` into HTTP 429).
+4. Uploads: strip PDF metadata and photo EXIF before processing (stored file replaced); redact USNs, phone numbers, emails and "Name:" fields from shared question/note text.
+5. Signed URLs: note files already use 5-minute links; papers are never served to students.
+6. Dependency audit: `npm audit` and an OSV query for the Python packages; fix what's found.
+7. `docs/security.md`: what is protected and how.
+
+**Built**
+- Migration `…000012_rate_limits.sql`: `rate_events` (no student access), `hit_rate_limit()` (service role only, per student and action, advisory lock so parallel calls can't slip past), and insert triggers that refuse with HTTP 429 past the daily limit: announcements 10, reports 30, confirmations 60, feedback 10, example answers 30.
+- AI service `app/ratelimit.py`: papers and notes 20/day, plans 30/day, search and analysis 120/hour, announcement checks 60/hour; past the limit -> 429 with `Retry-After` (the web app shows the message).
+- `app/privacy.py`: PDF author/creator/XMP and photo EXIF removed (rotation applied first, PNG text chunks too) and the stored copy overwritten, before a paper or note is processed; USNs, Indian mobile numbers, emails and labelled fields (Name:, USN:, Roll No: ...) become `[removed]` in saved question and note text.
+- Note files are only reachable through 5-minute signed links; paper files are never served to students.
+- `supabase/tests/security.sql` (11 checks); `docs/security.md`.
+- Tests: SQL `security.sql`; AI 248 (+26: rate limits, redaction, metadata, a pipeline test with a planted name and author); web 143.
+
+**Checks**
+- ✅ Every table in `public` has RLS on (25 tables; the test fails for any new table without it).
+- ✅ Two-user test on all 10 private tables: A cannot read, change or delete B's rows, or create rows in B's name (also confirmations); logged-out visitors get nothing.
+- ✅ Rate limits: the 11th announcement in a day is refused with 429; `hit_rate_limit` through the real local API answers true, true, false; the anon key is refused.
+- ✅ Redaction changes none of the 109 real BCS501 questions; parser still 109/109.
+- ✅ Dependencies: `npm audit` 0 vulnerabilities; 66 Python packages vs OSV: 0 known advisories. No keys in git (only `.env.example` files).
+- All 8 SQL suites, ruff, pytest, web lint/typecheck/tests/build pass after a fresh `supabase db reset`.
+
+**Weak**
+- Handwritten names in photos stay in the image (only text and metadata are cleaned); names without a label are not detected.
+- Limits are fixed numbers in code (decision 0013); no admin screen to change them.
+- A request that fails validation still counts against the limit.
+- No external penetration test; the production Supabase project's settings (Auth rate limits, email confirmation) must be checked when it is created (needs you).
+
+**In simple words:** We checked that every table is locked down and that one student can never see or change another student's private data, across every private table. Students now hit polite limits (for example 20 uploads a day) so nobody can flood the system. Before a shared paper or note is used, the system wipes hidden file details such as the author's name or a photo's GPS location, and blanks out USNs, phone numbers and emails in the text. Package checks found no known security holes.

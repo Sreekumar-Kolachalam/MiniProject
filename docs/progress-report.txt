@@ -1,0 +1,132 @@
+STUDYPILOT - PROGRESS REPORT
+Date: 29 Nov 2026
+
+IN SHORT
+--------
+17 of the build guide's 21 steps are built, tested and pushed to GitHub
+(25 commits). The MVP (Phases 0-2) and Phase 3 are complete as code. What is
+left is mostly things only the team can do (accounts and keys, real papers,
+real students), then Phase 4 (security and optional AI) and Phase 5 (college
+assistant).
+
+
+WHERE EACH PHASE STANDS
+-----------------------
+Phase 0  Foundation                    0.1-0.5   Built. Going live needs your Supabase, Render and Vercel accounts.
+Phase 1  Papers in, questions out      1.1-1.4   Built. Real unseen papers and real scans still needed.
+Phase 2  Analysis and study plan (MVP) 2.1-2.5   Built. Launch to a class needs you.
+Phase 3  Community and reminders       3.1-3.4   Built. Telegram and email keys needed.
+Phase 4  Security and optional AI      4.1-4.2   4.1 built (security pass). 4.2 in progress.
+Phase 5  College assistant             5.1       Not started.
+
+
+WHAT THE APP DOES TODAY
+-----------------------
+1. Login and onboarding: email login link (Google is wired up but needs your
+   setup), then pick university, college, branch and semester. The dashboard
+   shows your subjects.
+
+2. Paper uploads: PDF or photo. The same file is never stored twice. A
+   background worker reads the paper (with OCR for scans), splits it into
+   questions, checks every main question adds up to 20 marks and tags each one
+   to a syllabus topic. Anything uncertain goes to review instead of being
+   guessed.
+
+3. Analysis per subject: a heatmap of which topics carry marks in each paper,
+   the questions that repeat, and trends. Each OR choice is counted once, so
+   every paper is 100 marks. A student with no uploads still gets an analysis
+   from the shared pool, and other students' private papers are never used.
+
+4. Study plan: a day-by-day plan within the student's hours. It skips topics
+   they are confident in, adds revision at +1, +3, +7 and +14 days, and saves
+   the last days for past papers. Every task says why it is there, and one
+   button replans after missed days.
+
+5. Community: notes per topic with votes and reputation. Deadline
+   announcements become trusted after 3 classmates confirm them (or a rep
+   posts them) and then show on everyone's plan. Students can report posts;
+   admins moderate and can ban.
+
+6. Reminders: a 7 AM plan, deadline alerts 3 days before, 1 day before and on
+   the day, and quiet hours, by email or Telegram once keys are added.
+
+7. Search and answer guides: one search across questions, notes and topics.
+   Every question shows how to structure the answer, and reps can add model
+   answers.
+
+8. Launch prep: analytics (off until a key is added), a privacy page draft,
+   account deletion, a feedback button and a launch checklist.
+
+
+HOW IT WAS CHECKED
+------------------
+- Automated tests: 222 for the AI service, 143 for the web app, and 8
+  database test suites. The database suites prove each student only sees
+  what they should.
+- CI: these tests run on GitHub on every push, and every push was green.
+- Real runs: each step's "done when" was checked on the real stack running
+  locally (database, AI service, worker, browser), using the 5 real BCS501
+  papers.
+
+Results:
+  Parser vs the hand-checked gold set ...... 109/109 sub-questions (100%)
+  Unit tagging vs printed module ........... 98.2% (89.9% with only official
+                                             topic names, a fairer guess for
+                                             new papers)
+  Paper totals with OR counted once ........ all 5 papers = 100
+  OCR on simulated scans ................... 3 of 5 perfect, 103/109 questions
+                                             right; blurry photos rejected 5/5
+  New student, login to plan ............... 93 seconds (Claude Code's own
+                                             browser run)
+  Searching "cocomo" ....................... both COCOMO questions, the topic
+                                             and the COCOMO notes
+
+
+BUGS CAUGHT BY TESTING (ALL FIXED)
+----------------------------------
+- A storage rule blocked every upload.
+- A form check rejected our own seed IDs, so nobody could have onboarded.
+- Rep announcements were rejected by a database rule.
+- Saving reminder settings failed.
+- Cached analyses went stale after upgrades.
+- Plan notes were not saved.
+- A leftover worker was grabbing test jobs.
+- Correction to an earlier report: repeated-question detection was grouping
+  unrelated questions. It was reported that COCOMO was asked in all 5 papers;
+  the truth is twice (2025, 2026). Fixed, and the correction is in
+  docs/PROGRESS.md.
+
+
+DECISIONS MADE IN AUTONOMOUS MODE (each in docs/decisions/, easy to change)
+---------------------------------
+- 45-90 study minutes per topic, by marks.
+- Where the prototype's keywords go among the syllabus topics.
+- Tesseract for OCR instead of PaddleOCR (much smaller).
+- What account deletion removes: everything private; shared papers stay,
+  without the uploader's name.
+- Class reps are appointed by an admin.
+- Email and Telegram built; web push waits for approval.
+
+
+WHAT ONLY THE TEAM CAN DO
+-------------------------
+1. Accounts and keys: Supabase (dev and prod), Render, Vercel, Telegram bot,
+   Resend, optionally Google login and PostHog.
+2. 2 BCS501 papers the system has not seen, plus topic labels, for an honest
+   accuracy score.
+3. 3-5 real scanned or photographed papers.
+4. Review the privacy page draft and the decisions in docs/decisions/.
+5. A classmate timing test, then launch to the class (checklist in
+   docs/launch.md).
+6. Approve the pywebpush package if browser push notifications are wanted.
+
+
+KNOWN WEAK SPOTS
+----------------
+- Nothing is online yet, and the background worker needs a host.
+- 62 topics do not fit into short plans.
+- Trends come from only 5 papers.
+- No real senior example answers yet.
+
+
+Full step-by-step details: docs/PROGRESS.md

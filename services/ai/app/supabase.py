@@ -205,6 +205,17 @@ class Supabase:
         )
         self._check(response, "delete user")
 
+    async def replace_object(
+        self, path: str, data: bytes, content_type: str, bucket: str = PAPERS_BUCKET
+    ) -> None:
+        """Overwrite <bucket>/<path> (used to store the metadata-free copy)."""
+        response = await self._client.put(
+            f"{self._url}/storage/v1/object/{bucket}/{path}",
+            headers=self._service_headers() | {"content-type": content_type, "x-upsert": "true"},
+            content=data,
+        )
+        self._check(response, "replace object")
+
     async def delete_object(self, path: str, bucket: str = PAPERS_BUCKET) -> None:
         response = await self._client.delete(
             f"{self._url}/storage/v1/object/{bucket}/{path}", headers=self._service_headers()

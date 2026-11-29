@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 
 from .auth import CurrentUser, current_user, get_supabase
 from .files import MAX_UPLOAD_BYTES, parse_upload_path, sha256_hex, sniff_kind
+from .ratelimit import rate_limit
 from .supabase import Supabase
 
 router = APIRouter(prefix="/papers", tags=["papers"])
@@ -46,7 +47,11 @@ def _bad(code: int, detail: str) -> HTTPException:
     return HTTPException(status_code=code, detail=detail)
 
 
-@router.post("", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(rate_limit("papers"))],
+)
 async def register_paper(
     body: RegisterPaper,
     user: Annotated[CurrentUser, Depends(current_user)],

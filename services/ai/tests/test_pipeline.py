@@ -243,3 +243,16 @@ def test_subject_without_syllabus_saves_questions_for_review():
     run(fake)
     rows = fake.inserted["questions"]
     assert all(r["topic_id"] is None and r["needs_review"] for r in rows)
+
+
+def test_shared_paper_loses_its_metadata_and_personal_details():
+    doc = pymupdf.open(stream=REAL_PAPER.read_bytes(), filetype="pdf")
+    doc.set_metadata({"author": "Ravi Kumar"})
+    doc[0].insert_text((40, 30), "Name: Ravi Kumar", fontsize=6)
+    fake = fake_with(doc.tobytes())
+    run(fake)
+    assert final_status(fake) == ("done", None)
+    stored = pymupdf.open(stream=next(iter(fake.objects.values())), filetype="pdf")
+    assert not stored.metadata["author"]
+    assert fake.replaced  # the shared copy was overwritten
+    assert not any("Ravi" in r["text"] for r in fake.inserted["questions"])

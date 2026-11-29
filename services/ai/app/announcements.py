@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 from rapidfuzz import fuzz
 
 from .auth import CurrentUser, current_user, get_supabase
+from .ratelimit import rate_limit
 from .supabase import Supabase
 from .tagging.text import normalize
 
@@ -132,7 +133,7 @@ class Prepared(BaseModel):
     duplicates: list[dict]
 
 
-@router.post("/prepare")
+@router.post("/prepare", dependencies=[Depends(rate_limit("prepare"))])
 async def prepare(
     body: PrepareRequest,
     user: Annotated[CurrentUser, Depends(current_user)],

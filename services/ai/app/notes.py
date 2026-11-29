@@ -12,6 +12,8 @@ from .ingest.extract import ExtractError, extract_pdf
 from .ingest.ocr import OcrUnavailable, ocr_file
 from .ingest.pipeline import vector_literal
 from .papers import check_file
+from .privacy import clean_stored_file, redact
+from .ratelimit import rate_limit
 from .supabase import Supabase
 from .tagging.embedder import default_embedder
 
@@ -45,7 +47,7 @@ async def _topic_unit(supabase: Supabase, token: str, topic_id: UUID, subject_id
     return rows[0]["unit_id"]
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, dependencies=[Depends(rate_limit("notes"))])
 async def register_note(
     body: RegisterNote,
     user: Annotated[CurrentUser, Depends(current_user)],
@@ -117,7 +119,8 @@ async def ingest_note(job: dict[str, Any], supabase: Supabase) -> None:
     data = await supabase.download(note["file_path"], MAX_UPLOAD_BYTES, NOTES_BUCKET)
     if data is None:
         raise LookupError(f"file {note['file_path']} not found")
-    text = note_text(data, note["file_path"].rsplit(".", 1)[-1])
+    data = await clean_stored_file(supabase, NOTES_BUCKET, note["file_path"], data)
+    text = redact(note_text(data, note["file_path"].rsplit(".", 1)[-1]))
     values: dict[str, Any] = {"content_text": text or None, "status": "done"}
     embedder = default_embedder()
     if embedder:

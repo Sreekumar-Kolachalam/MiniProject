@@ -19,6 +19,8 @@ def client(monkeypatch: pytest.MonkeyPatch, embedding: list[float] | None = None
         if request.url.path == "/auth/v1/user":
             ok = request.headers.get("authorization") == "Bearer good-token"
             return httpx.Response(200 if ok else 401, json={"id": "u1", "email": "u1@t"})
+        if request.url.path == "/rest/v1/rpc/hit_rate_limit":
+            return httpx.Response(200, json=True)
         if request.url.path == "/rest/v1/rpc/search_content":
             calls.append((request.headers["authorization"], json.loads(request.content)))
             return httpx.Response(

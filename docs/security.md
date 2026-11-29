@@ -1,0 +1,63 @@
+# StudyPilot security notes (Step 4.1)
+
+What protects student data, and how each part is tested. Decisions: 0010 (deletion),
+0011 (announcement trust), 0013 (rate limits and redaction).
+
+## 1. Who can see what (row-level security)
+- Every table in `public` has RLS on. `supabase/tests/security.sql` fails if a new table forgets it.
+- Private tables (one owner each): `exams`, `topic_confidence`, `study_plans`, `plan_tasks`,
+  `notifications`, `notification_prefs`, `votes`, `flags`, `feedback`, `paper_uploads`.
+  The two-user test proves student A cannot read, change, delete or create rows in B's name in
+  any of them. `rls_isolation.sql` covers papers, profiles and storage.
+- Shared content (papers, questions, notes, announcements) is readable only as each policy allows:
+  private papers stay with their uploader; announcements stay inside the college.
+- Logged-out visitors (`anon`) have no access to private tables.
+- Privileged work runs in `SECURITY DEFINER` functions in the `private` schema or behind
+  service-role-only `execute` grants (`claim_job`, `hit_rate_limit`, ...).
+
+## 2. Keys
+- The Supabase service-role key lives only in the AI service and worker environment
+  (`services/ai/.env`, Render). The web app only has `NEXT_PUBLIC_` values: the public URL and anon key.
+- Only `.env.example` files with placeholders are committed. A scan for keys found none.
+
+## 3. Rate limits (decision 0013)
+| Where | Action | Limit |
+|---|---|---|
+| AI service | paper uploads / note uploads | 20 per day each |
+| AI service | new plan / replan | 30 per day |
+| AI service | search, analysis | 120 per hour each |
+| AI service | announcement check (`/announcements/prepare`) | 60 per hour |
+| Database trigger | announcements | 10 per day |
+| Database trigger | reports (flags) | 30 per day |
+| Database trigger | confirmations | 60 per day |
+| Database trigger | feedback messages | 10 per day |
+| Database trigger | example answers | 30 per day |
+
+- Counts are kept in `rate_events` (no student access). The AI service answers `429` with
+  `Retry-After`. Database triggers raise SQLSTATE `PT429`, which the Supabase API turns into HTTP 429.
+- Tests: `services/ai/tests/test_ratelimit.py`, `supabase/tests/security.sql`.
+
+## 4. Personal details in shared files
+- **File metadata:** before a paper or note is processed, the worker removes PDF author/creator
+  data and photo EXIF (GPS, camera, owner), applies the photo's rotation, and overwrites the
+  stored copy (`app/privacy.py`).
+- **Text:** question text and note text are redacted before they are saved: USNs (e.g.
+  `1AB22CS001`), Indian mobile numbers, emails, and anything after `Name:`, `USN:`, `Roll No:`
+  and similar labels become `[removed]`. On the 109 real BCS501 questions it changes nothing.
+- Tests: `services/ai/tests/test_privacy.py`, plus a pipeline test with a planted name and author.
+- Not covered: handwriting in photos (the image itself is kept), and names written without a label.
+
+## 5. Uploads
+- The file's type is checked from its bytes, not its name; size is capped; the storage path must
+  be `<subject>/<sha256>.<ext>` and the hash must match (`app/files.py`, `app/papers.py`).
+- Storage policies let a student upload only into their own folder.
+
+## 6. Dependencies
+- `npm audit` (web): 0 vulnerabilities (29 Nov 2026).
+- Python: the 66 installed packages checked against the OSV database: 0 known advisories (29 Nov 2026).
+- Re-run both before launch and after upgrades.
+
+## 7. Never
+- Never send names, emails or roll numbers to an LLM (Phase 4 layer is opt-in and off by default).
+- Never put the service-role key in the web app or any `NEXT_PUBLIC_` variable.
+- Never add a table with personal data without RLS and a two-user test.

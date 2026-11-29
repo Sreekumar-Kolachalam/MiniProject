@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Query
 
 from .auth import CurrentUser, current_user, get_supabase
 from .ingest.pipeline import vector_literal
+from .ratelimit import rate_limit
 from .supabase import Supabase
 from .tagging.embedder import default_embedder
 
@@ -22,7 +23,7 @@ def query_embedding(q: str) -> str | None:
     return vector_literal(embedder.encode([q])[0]) if embedder else None
 
 
-@router.get("/search")
+@router.get("/search", dependencies=[Depends(rate_limit("search"))])
 async def search(
     user: Annotated[CurrentUser, Depends(current_user)],
     supabase: Annotated[Supabase, Depends(get_supabase)],
