@@ -73,8 +73,7 @@ export function NoteUpload({ subjectId, groups, initialTopicId, submit }: Props)
 
   if (done) return <p role="status" className="rounded-lg border p-3 text-sm">{done}</p>;
   return (
-    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3 rounded-lg border p-3">
-      <p className="text-sm font-medium">Share your notes</p>
+    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3 rounded-xl border bg-card p-4">
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="note-file">File (PDF, JPG or PNG, up to 15 MB)</Label>
         <Input id="note-file" type="file" accept="application/pdf,image/jpeg,image/png" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />

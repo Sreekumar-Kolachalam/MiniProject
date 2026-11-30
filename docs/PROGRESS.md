@@ -704,3 +704,30 @@ All 21 build-guide steps are built and tested. Everything runs locally (database
 - ✅ Live in the browser as a new student: login → onboarding → dashboard (AI service connected) → BCS501 analysis from 5 real papers through the real worker → plan → search → settings (AI on; with no model it says "AI is not set up" and keeps the normal content) → assistant.
 - Fixed during the re-check: (1) a deleted college document left a re-index job that failed and retried; now skipped quietly (test added). (2) On the assistant page, a question typed before the page finished loading was lost; the form now also works as a plain form (`/assistant?q=…`) (tests added). (3) `render.yaml` lacked `EMBEDDINGS=off` and the optional AI variables.
 - Your step-by-step list: `docs/YOUR-CHECKLIST.md`.
+
+### Visual pass (user's change requests #1–#7, `docs/CHANGE-REQUESTS.md`)
+**Plan**
+1. Logo (#6): the chosen "book and path" mark as an SVG component, plus regenerated favicon, apple icon and PWA icons (normal + maskable); black and white only.
+2. Theme (#7): our own small light/dark switch (no new package): a pre-paint script reads the saved choice or the device setting, a sun/moon button flips it and saves it.
+3. Top bar (#1, #4): one shared header on every signed-in page (logo, My plan, Announcements, Search, Ask the college with icons, theme button, log out; icons-only on phones). Dashboard: heading on its own row, the four destinations as large icon tiles with a one-line description.
+4. Notes (#2): "Browse notes" and "Share your notes" tabs; browsing first.
+5. Repeated questions (#3): cards with an "Asked N×" badge, year chips, unit/topic tag, numbered answer steps, link to the question.
+6. Announcements (#5): list first with tabs and status badges; the form opens from "+ Post a deadline".
+7. Tests for each, every page checked in the browser in both themes, then commit and push.
+
+**Built**
+- Logo (#6): `components/brand/logo.tsx` (book + rising dotted path, white on black; thin light outline in the dark theme) and `scripts/make_icons.py`, which draws `app/icon.svg`, `favicon.ico`, `apple-icon.png` and the PWA icons (192, 512, maskable 512) from the same shapes. Manifest theme colour is now black.
+- Theme (#7): `lib/theme.ts` (saved choice → device setting), a pre-paint script via `next/script` (no flash), `components/theme/theme-toggle.tsx` (sun/moon, remembered per device). No new package.
+- Top bar (#1): `components/nav/site-header.tsx` on every page: logo, My plan / Announcements / Search / Ask the college with icons (labels from laptop width up, icons only on phones), theme switch, log out; signed-out pages get just the logo and the switch.
+- Dashboard (#4): heading on its own row, the four places as big icon tiles with a one-line hint (2×2 on phones, 4 across on laptops), a "Subjects" heading.
+- Notes (#2): "Browse notes" and "Share your notes" tabs (plain links, so they work before the page script loads); browsing first; "Share notes for this topic" shortcut.
+- Repeated questions (#3): `components/analysis/repeated-questions.tsx`: "3× asked" badge (solid for 3+, outlined for 2), unit-coloured topic tag, year chips, numbered answer steps, title links to the newest copy of the question. Uses `topic_id` and question ids the analysis already returned.
+- Announcements (#5): "Announcements from your class" list first; All / subject tabs; "+ Post a deadline" opens the form; cards with a calendar-style date block (dashed while unconfirmed), coloured status badges for both themes, friendlier empty state.
+- Fixed while checking: deadline times differed between server ("am") and browser ("AM"), a React hydration error; dates are now formatted by hand in India time with fixed English names.
+- Tests: web 180 (+16: theme logic and pre-paint script, toggle, header, tiles, cards, tabs, date formatting).
+
+**Checks**
+- ✅ Every changed page looked at in the browser in the black and the white theme, and at phone size (375 px); the theme choice survives page changes; no console errors from the app.
+- ✅ Lint, types, 180 tests, production build.
+
+**In simple words:** The app now has a real logo (an open book with a rising path, black and white, no letters), a top bar with icons on every page, a white/black theme switch that remembers your choice, big tiles on the dashboard, clearer Notes and Announcements pages (look first, post/share in their own place), and much more eye-catching repeated-question cards.

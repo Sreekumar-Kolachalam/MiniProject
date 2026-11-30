@@ -2,8 +2,11 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
+import { Plus } from "lucide-react";
+
 import { AnnouncementCard } from "@/components/announcements/announcement-card";
 import { PostForm } from "@/components/announcements/post-form";
+import { TabLinks } from "@/components/ui/tab-links";
 import { loadAnnouncements } from "@/lib/announcements-server";
 import { createClient } from "@/lib/supabase/server";
 
@@ -11,13 +14,15 @@ export const metadata = { title: "Announcements · StudyPilot" };
 
 export default function AnnouncementsPage({ searchParams }: PageProps<"/announcements">) {
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-5 p-4 sm:p-6">
+    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-5 p-4 sm:p-6">
       <Link href="/dashboard" className="text-sm text-muted-foreground underline">← Your subjects</Link>
-      <h1 className="text-2xl font-semibold tracking-tight">Announcements</h1>
-      <p className="text-sm text-muted-foreground">
-        Deadlines shared by your class. A post counts once 3 classmates confirm it, or a class rep posts or approves it.
-        Only those reach your plan.
-      </p>
+      <div className="space-y-1">
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Announcements from your class</h1>
+        <p className="text-sm text-muted-foreground">
+          Deadlines and changes shared by classmates. A post becomes trusted once 3 classmates confirm it, or a class
+          rep posts it. Only trusted ones reach your plan.
+        </p>
+      </div>
       <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
         <Feed searchParams={searchParams} />
       </Suspense>
@@ -52,18 +57,33 @@ async function Feed({ searchParams }: { searchParams: Promise<Record<string, str
 
   return (
     <>
-      <PostForm collegeId={profile.college_id} subjects={subjects ?? []} />
-      <nav aria-label="Filter by subject" className="flex flex-wrap gap-2 text-sm">
-        <Link href="/announcements" className={!subjectId ? "font-semibold underline" : "underline"}>All</Link>
-        {(subjects ?? []).map((s) => (
-          <Link key={s.id} href={`/announcements?subject=${s.id}`} className={subjectId === s.id ? "font-semibold underline" : "underline"}>
-            {s.code}
-          </Link>
-        ))}
-      </nav>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <TabLinks
+          label="Filter by subject"
+          tabs={[
+            { href: "/announcements", label: "All", active: !subjectId },
+            ...(subjects ?? []).map((s) => ({ href: `/announcements?subject=${s.id}`, label: s.code, active: subjectId === s.id })),
+          ]}
+        />
+        <details className="group w-full sm:w-auto [&[open]]:w-full">
+          <summary className="inline-flex h-9 cursor-pointer list-none items-center gap-1.5 rounded-lg bg-foreground px-3 text-sm font-medium text-background hover:bg-foreground/90 [&::-webkit-details-marker]:hidden">
+            <Plus className="size-4 transition-transform group-open:rotate-45" aria-hidden />
+            <span className="group-open:hidden">Post a deadline</span>
+            <span className="hidden group-open:inline">Close</span>
+          </summary>
+          <div className="mt-3">
+            <PostForm collegeId={profile.college_id} subjects={subjects ?? []} />
+          </div>
+        </details>
+      </div>
       {items === null && <p role="alert" className="text-sm text-destructive">Couldn&apos;t load announcements. Refresh to try again.</p>}
-      {items?.length === 0 && <p className="text-sm text-muted-foreground">Nothing posted yet.</p>}
-      <ul className="flex flex-col gap-2">
+      {items?.length === 0 && (
+        <div className="rounded-xl border border-dashed p-8 text-center">
+          <p className="font-medium">No announcements yet</p>
+          <p className="mt-1 text-sm text-muted-foreground">Heard about a test or a deadline? Be the first to post it.</p>
+        </div>
+      )}
+      <ul className="flex flex-col gap-3">
         {(items ?? []).map((a) => <AnnouncementCard key={a.id} item={a} />)}
       </ul>
     </>

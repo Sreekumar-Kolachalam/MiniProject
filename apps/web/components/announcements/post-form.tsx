@@ -75,8 +75,7 @@ export function PostForm({ collegeId, subjects, prepare, post }: Props) {
   }
 
   return (
-    <section aria-label="Post an announcement" className="flex flex-col gap-3 rounded-lg border p-3">
-      <p className="text-sm font-medium">Share a deadline or change</p>
+    <section aria-label="Post an announcement" className="flex flex-col gap-3 rounded-xl border bg-card p-4">
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="ann-title">Title</Label>
         <Input id="ann-title" value={title} onChange={(e) => { setTitle(e.target.value); setChecked(null); }} placeholder="e.g. IA-2 for BCS501 on 12/12" />

@@ -4,17 +4,19 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { FeedbackButton } from "@/components/feedback/feedback-button";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { Subject } from "@/lib/onboarding";
 import { createClient } from "@/lib/supabase/server";
 
 import { AiConnectionCheck } from "./ai-connection-check";
+import { DestinationTiles } from "./destination-tiles";
+
 export const metadata = { title: "Dashboard · StudyPilot" };
 
 export default function DashboardPage() {
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 p-6">
+    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 p-4 sm:p-6">
       <Suspense fallback={<p className="text-sm text-muted-foreground">Loading your subjects…</p>}>
         <DashboardContent />
       </Suspense>
@@ -47,33 +49,14 @@ async function DashboardContent() {
 
   return (
     <>
-      <header className="flex items-start justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Your subjects</h1>
-          <p className="text-sm text-muted-foreground">
-            {college.name} · {profile.branch} · Semester {profile.semester}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Link href="/plan" className={buttonVariants({ variant: "outline", size: "sm" })}>
-            My plan
-          </Link>
-          <Link href="/announcements" className={buttonVariants({ variant: "outline", size: "sm" })}>
-            Announcements
-          </Link>
-          <Link href="/search" className={buttonVariants({ variant: "outline", size: "sm" })}>
-            Search
-          </Link>
-          <Link href="/assistant" className={buttonVariants({ variant: "outline", size: "sm" })}>
-            Ask the college
-          </Link>
-        <form action="/auth/signout" method="post">
-          <Button type="submit" variant="ghost" size="sm">
-            Log out
-          </Button>
-        </form>
-        </div>
+      <header className="space-y-1">
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Your subjects</h1>
+        <p className="text-sm text-muted-foreground">
+          {college.name} · {profile.branch} · Semester {profile.semester}
+        </p>
       </header>
+
+      <DestinationTiles />
 
       {error && (
         <p role="alert" className="text-sm text-destructive">
@@ -93,6 +76,7 @@ async function DashboardContent() {
           </CardHeader>
         </Card>
       )}
+      <h2 className="-mb-2 text-lg font-semibold">Subjects</h2>
       <ul className="grid gap-3 sm:grid-cols-2">
         {(subjects ?? []).map((s: Subject) => (
           <li key={s.id}>

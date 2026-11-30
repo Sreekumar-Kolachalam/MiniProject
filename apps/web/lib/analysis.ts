@@ -15,7 +15,13 @@ export const analysisSchema = z.object({
     }),
   ),
   repeats: z.array(
-    z.object({ text: z.string(), times_asked: z.number(), years: z.array(z.number()) }),
+    z.object({
+      text: z.string(),
+      times_asked: z.number(),
+      years: z.array(z.number()),
+      topic_id: z.string().nullable().optional(),
+      questions: z.array(z.object({ id: z.string(), year: z.number() })).optional(),
+    }),
   ),
   papers: z.array(z.object({ id: z.string(), label: z.string() })).default([]),
   matrix: z.record(z.string(), z.record(z.string(), z.number())).default({}),
@@ -59,4 +65,12 @@ export function trendLists(topics: TopicRow[]): { rising: TopicRow[]; falling: T
     rising: topics.filter((t) => t.trend === "rising"),
     falling: topics.filter((t) => t.trend === "falling"),
   };
+}
+
+export type Repeat = Analysis["repeats"][number];
+
+/** The newest copy of a repeated question, to link to its page. */
+export function latestQuestionId(r: Repeat): string | null {
+  const qs = [...(r.questions ?? [])].sort((a, b) => b.year - a.year);
+  return qs[0]?.id ?? null;
 }

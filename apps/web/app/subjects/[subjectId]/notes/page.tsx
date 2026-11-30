@@ -3,6 +3,10 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
+import { BookOpen, Upload } from "lucide-react";
+
+import { buttonVariants } from "@/components/ui/button";
+import { TabLinks } from "@/components/ui/tab-links";
 import type { NoteCard } from "@/lib/notes";
 import { createClient } from "@/lib/supabase/server";
 
@@ -22,6 +26,12 @@ export default function NotesPage({ params, searchParams }: PageProps<"/subjects
   );
 }
 
+function tabHref(tab: "browse" | "share", topicId: string): string {
+  const params = new URLSearchParams({ tab });
+  if (topicId) params.set("topic", topicId);
+  return `?${params.toString()}`;
+}
+
 async function NotesContent({
   params,
   searchParams,
@@ -31,7 +41,9 @@ async function NotesContent({
 }) {
   await connection();
   const { subjectId } = await params;
-  const topicParam = (await searchParams).topic;
+  const sp = await searchParams;
+  const topicParam = sp.topic;
+  const tab = sp.tab === "share" ? "share" : "browse";
   if (!UUID.test(subjectId)) notFound();
   const supabase = await createClient();
   const [subject, units] = await Promise.all([
@@ -47,7 +59,7 @@ async function NotesContent({
   const allTopics = groups.flatMap((g) => g.topics);
   const topicId = typeof topicParam === "string" && allTopics.some((t) => t.id === topicParam) ? topicParam : "";
   const topicName = allTopics.find((t) => t.id === topicId)?.name;
-  const notes = topicId ? ((await supabase.rpc("list_topic_notes", { p_topic_id: topicId })).data ?? []) as NoteCard[] : [];
+  const notes = topicId && tab === "browse" ? ((await supabase.rpc("list_topic_notes", { p_topic_id: topicId })).data ?? []) as NoteCard[] : [];
 
   return (
     <>
@@ -56,29 +68,52 @@ async function NotesContent({
         <h1 className="text-2xl font-semibold tracking-tight">Notes</h1>
         <p className="text-sm text-muted-foreground">{subject.data.name}</p>
       </div>
-      <form method="get" className="flex flex-wrap items-end gap-2">
-        <label className="flex flex-1 flex-col gap-1.5 text-sm">
-          <span className="font-medium">Topic</span>
-          <select name="topic" defaultValue={topicId} className="h-10 rounded-lg border border-input bg-background px-3 text-sm">
-            <option value="">Choose a topic…</option>
-            {groups.map((g) => (
-              <optgroup key={g.unitNo} label={`Unit ${g.unitNo}: ${g.title}`}>
-                {g.topics.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-              </optgroup>
-            ))}
-          </select>
-        </label>
-        <button type="submit" className="h-10 rounded-lg border px-4 text-sm">Show notes</button>
-      </form>
-      {topicId ? (
-        <section aria-label={`Notes for ${topicName}`} className="flex flex-col gap-2">
-          <h2 className="font-semibold">{topicName}</h2>
-          <NotesList key={topicId} notes={notes} />
+      <TabLinks
+        label="Notes"
+        tabs={[
+          { href: tabHref("browse", topicId), label: "Browse notes", active: tab === "browse", icon: <BookOpen className="size-4" aria-hidden /> },
+          { href: tabHref("share", topicId), label: "Share your notes", active: tab === "share", icon: <Upload className="size-4" aria-hidden /> },
+        ]}
+      />
+      {tab === "browse" ? (
+        <section aria-label="Browse notes" className="flex flex-col gap-4">
+          <p className="text-sm text-muted-foreground">Notes shared by students, best-voted first. Pick a topic.</p>
+          <form method="get" className="flex flex-wrap items-end gap-2">
+            <label className="flex flex-1 flex-col gap-1.5 text-sm">
+              <span className="font-medium">Topic</span>
+              <select name="topic" defaultValue={topicId} className="h-10 rounded-lg border border-input bg-background px-3 text-sm">
+                <option value="">Choose a topic…</option>
+                {groups.map((g) => (
+                  <optgroup key={g.unitNo} label={`Unit ${g.unitNo}: ${g.title}`}>
+                    {g.topics.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                  </optgroup>
+                ))}
+              </select>
+            </label>
+            <button type="submit" className={buttonVariants({ size: "lg" })}>Show notes</button>
+          </form>
+          {topicId ? (
+            <section aria-label={`Notes for ${topicName}`} className="flex flex-col gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-semibold">{topicName}</h2>
+                <Link href={tabHref("share", topicId)} className="text-sm underline">Share notes for this topic</Link>
+              </div>
+              <NotesList key={topicId} notes={notes} />
+            </section>
+          ) : (
+            <div className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">
+              Choose a topic above to see its notes.
+            </div>
+          )}
         </section>
       ) : (
-        <p className="text-sm text-muted-foreground">Choose a topic to see notes, sorted by votes.</p>
+        <section aria-label="Share your notes" className="flex flex-col gap-3">
+          <p className="text-sm text-muted-foreground">
+            Upload your own notes for a topic. Classmates can vote on them; good notes earn you reputation.
+          </p>
+          <NoteUpload subjectId={subject.data.id} groups={groups} initialTopicId={topicId} />
+        </section>
       )}
-      <NoteUpload subjectId={subject.data.id} groups={groups} initialTopicId={topicId} />
     </>
   );
 }

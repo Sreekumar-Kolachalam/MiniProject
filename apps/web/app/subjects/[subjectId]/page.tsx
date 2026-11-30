@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { TopicHeatmap } from "@/components/analysis/topic-heatmap";
-import { AnswerGuide } from "@/components/guide/answer-guide";
+import { RepeatedQuestions } from "@/components/analysis/repeated-questions";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getAnalysis } from "@/lib/ai";
@@ -133,17 +133,7 @@ function AnalysisSections({ analysis }: { analysis: Analysis }) {
         {analysis.repeats.length === 0 ? (
           <p className="text-sm text-muted-foreground">No question has been repeated yet.</p>
         ) : (
-          <ul className="flex flex-col gap-2">
-            {analysis.repeats.slice(0, 10).map((r) => (
-              <li key={r.text} className="rounded-lg border p-3 text-sm">
-                <p>{r.text}</p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Asked {r.times_asked} times · {r.years.join(", ")}
-                </p>
-                <AnswerGuide question={r.text} marks={null} compact />
-              </li>
-            ))}
-          </ul>
+          <RepeatedQuestions analysis={analysis} />
         )}
       </section>
 

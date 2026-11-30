@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { Logo } from "@/components/brand/logo";
 import { buttonVariants } from "@/components/ui/button";
 import {
   Card,
@@ -12,7 +13,9 @@ import {
 export default function Home() {
   return (
     <main className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center gap-6 p-6">
-      <h1 className="text-3xl font-semibold tracking-tight">StudyPilot</h1>
+      <h1>
+        <Logo size="lg" />
+      </h1>
       <Card>
         <CardHeader>
           <CardTitle>Study smarter for your exams</CardTitle>

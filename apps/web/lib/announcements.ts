@@ -24,9 +24,9 @@ export const SOURCE_LABEL: Record<Source, string> = {
 };
 
 export const STATE_BADGE: Record<AnnouncementState, { label: string; className: string }> = {
-  unverified: { label: "Unconfirmed", className: "bg-muted text-muted-foreground" },
-  confirmed: { label: "Confirmed by classmates", className: "bg-blue-100 text-blue-900" },
-  official: { label: "Official", className: "bg-emerald-100 text-emerald-900" },
+  unverified: { label: "Unconfirmed", className: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200" },
+  confirmed: { label: "Confirmed by classmates", className: "bg-blue-100 text-blue-900 dark:bg-blue-950 dark:text-blue-200" },
+  official: { label: "Official", className: "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200" },
 };
 
 export const CONFIRMATIONS_NEEDED = 3;
@@ -46,10 +46,37 @@ export function splitDeadlines(items: Announcement[], now: Date = new Date()) {
   };
 }
 
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const IST_OFFSET_MS = 5.5 * 3600 * 1000;
+
+/**
+ * Date parts in India time, computed by hand (not toLocaleString) so the server and every
+ * browser produce exactly the same text: no "am"/"AM" or "Sep"/"Sept" differences.
+ */
+function istParts(iso: string) {
+  const d = new Date(new Date(iso).getTime() + IST_OFFSET_MS);
+  const h24 = d.getUTCHours();
+  const hour = h24 % 12 === 0 ? 12 : h24 % 12;
+  const minute = String(d.getUTCMinutes()).padStart(2, "0");
+  return {
+    weekday: WEEKDAYS[d.getUTCDay()],
+    day: String(d.getUTCDate()),
+    month: MONTHS[d.getUTCMonth()],
+    time: `${hour}:${minute} ${h24 < 12 ? "am" : "pm"}`,
+  };
+}
+
+/** "Fri, 11 Dec, 10:00 am" in India time. */
 export function formatDeadline(iso: string): string {
-  return new Date(iso).toLocaleString("en-IN", {
-    timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit",
-  });
+  const p = istParts(iso);
+  return `${p.weekday}, ${p.day} ${p.month}, ${p.time}`;
+}
+
+/** Big calendar-style date for a card: { month: "Dec", day: "11", time: "10:00 am" } in India time. */
+export function deadlineParts(iso: string): { month: string; day: string; time: string } {
+  const { month, day, time } = istParts(iso);
+  return { month, day, time };
 }
 
 /** ISO (any zone) -> value for <input type="datetime-local"> in India time. */

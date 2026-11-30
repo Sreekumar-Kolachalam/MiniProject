@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import {
   canConfirm,
   CONFIRMATIONS_NEEDED,
+  deadlineParts,
   formatDeadline,
   SOURCE_LABEL,
   STATE_BADGE,
@@ -45,13 +46,15 @@ export function AnnouncementCard({ item, actions = defaultActions }: { item: Ann
   }
 
   return (
-    <li className="flex flex-col gap-2 rounded-lg border p-3">
+    <li className="flex gap-4 rounded-xl border bg-card p-4">
+      {a.deadline ? <DateBlock iso={a.deadline} unconfirmed={a.state === "unverified"} /> : null}
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${badge.className}`}>{badge.label}</span>
-        {a.subject_code && <span className="font-mono text-xs text-muted-foreground">{a.subject_code}</span>}
+        {a.subject_code && <span className="rounded-full border px-2 py-0.5 font-mono text-xs text-muted-foreground">{a.subject_code}</span>}
         <span className="text-xs text-muted-foreground">{SOURCE_LABEL[a.source]}</span>
       </div>
-      <p className="font-medium">{a.title}</p>
+      <p className="font-semibold leading-snug">{a.title}</p>
       {a.body && <p className="text-sm text-muted-foreground">{a.body}</p>}
       {a.deadline && (
         <p className="text-sm">
@@ -78,6 +81,21 @@ export function AnnouncementCard({ item, actions = defaultActions }: { item: Ann
         )}
       </div>
       {message && <p role="status" className="text-xs text-muted-foreground">{message}</p>}
+      </div>
     </li>
+  );
+}
+
+/** The deadline as a big calendar block, so it stands out (change request #5). */
+function DateBlock({ iso, unconfirmed }: { iso: string; unconfirmed: boolean }) {
+  const { month, day } = deadlineParts(iso);
+  return (
+    <div
+      aria-hidden
+      className={`flex size-16 shrink-0 flex-col items-center justify-center rounded-xl leading-none ${unconfirmed ? "border-2 border-dashed border-foreground/40" : "bg-foreground text-background"}`}
+    >
+      <span className="text-[11px] font-medium uppercase tracking-wide opacity-80">{month}</span>
+      <span className="mt-1 text-2xl font-bold">{day}</span>
+    </div>
   );
 }
