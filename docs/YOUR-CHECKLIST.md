@@ -20,9 +20,9 @@ Tick them off top to bottom: each step needs the ones above it. Full details: `R
 - [ ] Project Settings → API: copy the **URL**, the **anon key** and the **service-role key**. The service-role key is secret: it goes only into Render (step 2), never into Vercel.
 
 ### 1b. Update the live database with the new subjects, votes and types (after #8–#10)
-- [ ] Check the new topic list in `docs/sources/topics-to-check.txt` against the syllabus (CN, TOC, UNIX, RMIPR). Tell Claude what to fix.
-- [ ] Then, in the repo folder: `supabase db push --remote` (adds 2 migrations: the "disputed" state, and subjects/votes/types).
-- [ ] Then Supabase → SQL Editor → paste and run `supabase/catalogue/cse-5th-sem.sql` once (adds the 4 new subjects with their units and topics; safe to run again).
+- [ ] Check the new topic list in `docs/sources/topics-to-check.txt` against the syllabus (CN, TOC, UNIX, RMIPR). Tell Claude what to fix (already loaded live, so fixes become a small update).
+- [x] Then, in the repo folder: `supabase db push --remote` (adds 2 migrations: the "disputed" state, and subjects/votes/types). Done by Claude on 30 Nov at your request.
+- [x] Then Supabase → SQL Editor → paste and run `supabase/catalogue/cse-5th-sem.sql` once (adds the 4 new subjects with their units and topics; safe to run again). Done by Claude on 30 Nov (via `supabase db query --remote`); verified 5 subjects, 0 tables without RLS.
 
 ### 2. Render (the AI service)
 - [ ] render.com → New → Blueprint → pick this GitHub repo. It reads `render.yaml`.
