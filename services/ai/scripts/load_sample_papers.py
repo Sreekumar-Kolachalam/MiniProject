@@ -32,7 +32,9 @@ async def upload(
     client: httpx.AsyncClient, url: str, headers: dict[str, str], uploader: str
 ) -> None:
     for name, (year, kind) in PAPERS.items():
-        data = (ROOT / "prototype" / "papers" / f"{name}.pdf").read_bytes()
+        data = (
+            ROOT / "services" / "ai" / "tests" / "fixtures" / "papers" / f"{name}.pdf"
+        ).read_bytes()
         digest = hashlib.sha256(data).hexdigest()
         path = f"{SUBJECT}/{digest}.pdf"
         await client.post(

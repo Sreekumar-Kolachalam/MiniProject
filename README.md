@@ -6,7 +6,6 @@ Students see which topics their past papers ask most and get a day-by-day study 
 - Design summary: [docs/architecture.md](docs/architecture.md)
 - Build progress: [docs/PROGRESS.md](docs/PROGRESS.md)
 - Project rules (for people and Claude Code): [CLAUDE.md](CLAUDE.md)
-- Original prototype: [prototype/](prototype/README.md)
 
 ## Repo layout
 ```
@@ -14,7 +13,6 @@ apps/web/        Next.js web app
 services/ai/     FastAPI AI / data service
 supabase/        database migrations, seed data, security tests
 docs/            architecture, progress, decisions
-prototype/       Streamlit prototype (reference only)
 ```
 
 ## Prerequisites

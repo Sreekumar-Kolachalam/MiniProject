@@ -17,7 +17,6 @@ apps/web/            Next.js app (App Router, TypeScript), Tailwind CSS, shadcn/
 services/ai/         FastAPI service (app/), pytest tests (tests/), ruff
 supabase/            Supabase CLI project: migrations/, seed.sql, tests/
 docs/                architecture.md, PROGRESS.md, decisions/ (one short file per decision)
-prototype/           Streamlit prototype. DO NOT CHANGE. Reuse its logic by porting it.
 .github/workflows/   CI: lint + tests for web and ai on every push
 ```
 

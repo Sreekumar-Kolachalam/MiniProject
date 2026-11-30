@@ -14,9 +14,7 @@ from tests.fake_supabase import GOOD_TOKEN, SUBJECT_ID, FakeSupabase
 
 AUTH = {"Authorization": f"Bearer {GOOD_TOKEN}"}
 TOPIC = "33333333-3333-3333-3333-333333333333"
-REAL_PDF = (
-    Path(__file__).resolve().parents[3] / "prototype" / "papers" / "BCS501-dec-2024-jan-2025.pdf"
-)
+REAL_PDF = Path(__file__).resolve().parent / "fixtures" / "papers" / "BCS501-dec-2024-jan-2025.pdf"
 
 
 @pytest.fixture

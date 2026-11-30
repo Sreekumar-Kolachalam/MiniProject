@@ -1,6 +1,6 @@
 -- Seed data for local development.
 -- VTU, one college, CSE, and BCS501 with its 5 units and topics
--- (copied from prototype/syllabus.json).
+-- (copied from the original prototype's syllabus.json; source PDF: docs/sources/BCS501-syllabus.pdf).
 
 insert into public.universities (id, name, short_name) values
   ('00000000-0000-0000-0000-000000000001', 'Visvesvaraya Technological University', 'VTU');
@@ -93,7 +93,7 @@ from (values
 join public.syllabus_units u
   on u.subject_id = '00000000-0000-0000-0000-000000000004' and u.unit_no = t.unit_no;
 
--- Topic keywords for BCS501: the prototype's extra keywords (prototype/tagger.py
+-- Topic keywords for BCS501: the prototype's extra keywords (the original prototype's tagger.py
 -- EXTRA_KEYWORDS), moved from unit level to the topic they belong to.
 update public.syllabus_topics t set keywords = k.keywords
 from (values

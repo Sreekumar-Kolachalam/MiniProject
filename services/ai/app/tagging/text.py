@@ -1,4 +1,4 @@
-"""Text normalisation shared by keyword matching and TF-IDF (ported from prototype/tagger.py)."""
+"""Text normalisation for keyword matching and TF-IDF (ported from the original prototype)."""
 
 import re
 

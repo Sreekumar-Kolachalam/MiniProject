@@ -42,7 +42,7 @@ Tick them off top to bottom: each step needs the ones above it. Full details: `R
 
 ### 5. Check the live site works (10 minutes)
 - [ ] Log in → choose VTU / your college / CSE / Sem 5 → the dashboard says "AI service connection: Connected".
-- [ ] Upload the 5 BCS501 papers from `prototype/papers/` (BCS501 → Upload a paper), with sharing on. The live database starts empty, and these seed the shared pool for everyone.
+- [ ] Upload the 5 BCS501 papers from `services/ai/tests/fixtures/papers/` (BCS501 → Upload a paper), with sharing on. The live database starts empty, and these seed the shared pool for everyone.
 - [ ] Once the worker has processed them, BCS501 shows the heatmap; "Make my study plan" creates a plan.
 - [ ] Search "cocomo" finds the COCOMO questions.
 

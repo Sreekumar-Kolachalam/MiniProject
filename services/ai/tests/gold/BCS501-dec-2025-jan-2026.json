@@ -1,6 +1,6 @@
 {
   "paper": "BCS501-dec-2025-jan-2026.pdf",
-  "source": "prototype/papers/BCS501-dec-2025-jan-2026.pdf",
+  "source": "services/ai/tests/fixtures/papers/BCS501-dec-2025-jan-2026.pdf",
   "university": "VTU",
   "subject": "BCS501",
   "verified": true,

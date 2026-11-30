@@ -8,7 +8,7 @@ The 5 files here are **drafts** made from the prototype parser's output. They on
 `"verified": false`, so Step 1.2 can't pass on unchecked drafts.
 
 ## How to check one paper (about 10 minutes)
-1. Open the PDF from `prototype/papers/` next to its JSON file here.
+1. Open the PDF from `services/ai/tests/fixtures/papers/` next to its JSON file here.
 2. For every question in the PDF, check the matching entry:
    - `module`: the "Module – N" heading it sits under.
    - `q_no` and `part`: e.g. Q.3 b → `"q_no": 3, "part": "b"` (`""` if the question has no a/b/c).

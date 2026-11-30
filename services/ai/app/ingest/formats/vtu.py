@@ -1,4 +1,4 @@
-"""VTU question-paper rules (ported from prototype/parser.py).
+"""VTU question-paper rules (ported from the original Streamlit prototype's parser).
 
 How a VTU paper looks after text extraction (one item per line):
 

@@ -11,8 +11,9 @@ from app.ingest.pipeline import NEEDS_OCR, IngestError, ingest_paper
 from app.supabase import Supabase
 from tests.fake_supabase import FakeSupabase
 
-ROOT = Path(__file__).resolve().parents[3]
-REAL_PAPER = ROOT / "prototype" / "papers" / "BCS501-dec-2024-jan-2025.pdf"
+REAL_PAPER = (
+    Path(__file__).resolve().parent / "fixtures" / "papers" / "BCS501-dec-2024-jan-2025.pdf"
+)
 PAPER_ID = "00000000-0000-0000-0000-0000000000a1"
 SUBJECT = "00000000-0000-0000-0000-000000000004"
 

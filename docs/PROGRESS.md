@@ -237,7 +237,7 @@ Last updated: 2026-11-29.
 - The tagger reloads a subject's topics for every paper (fine at this size).
 
 **How you can verify unseen accuracy (when you have papers):**
-1. Put 2 new BCS501 PDFs in `prototype/papers/` (or anywhere) and run the parser to make draft gold files, as for the original 5. Save them in `services/ai/tests/gold/unseen/`, add a `"topic"` field (topic name) to every question, check by hand, and set `verified: true`.
+1. Put 2 new BCS501 PDFs in `services/ai/tests/fixtures/papers/` (or anywhere) and run the parser to make draft gold files, as for the original 5. Save them in `services/ai/tests/gold/unseen/`, add a `"topic"` field (topic name) to every question, check by hand, and set `verified: true`.
 2. Run `.venv/bin/python -m scripts.eval_tagger`. Target: 85%+ topic, 95%+ unit.
 
 **In simple words:** Every question now gets matched to a syllabus topic, not just a unit. First we look for topic words and known keywords (like "COCOMO"), then for similar wording, then for similar meaning using a small AI model that runs on our own server. The module printed in the paper is used as a strong hint. If we're not confident, we don't guess: the question goes to an admin page where a person picks the topic, and can teach the system a new keyword at the same time.
