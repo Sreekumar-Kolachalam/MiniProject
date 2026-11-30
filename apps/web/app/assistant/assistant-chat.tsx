@@ -80,6 +80,9 @@ export function AssistantChat({ ask = defaultAsk, initialQuestion = "" }: { ask?
                     {t.answer.sources.map((s, j) => (
                       <li key={j}>
                         [{j + 1}]{" "}
+                        {s.unconfirmed && (
+                          <span className="mr-1 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200">Unconfirmed</span>
+                        )}
                         {s.source_url ? (
                           <a href={s.source_url} target="_blank" rel="noreferrer" className="underline">{citationLabel(s)}</a>
                         ) : (

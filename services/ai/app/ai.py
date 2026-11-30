@@ -21,7 +21,7 @@ from .llm.prompts import (
     search_prompt,
     topic_prompt,
 )
-from .llm.providers import Provider, get_provider
+from .llm.providers import Provider, ProviderError, get_provider, user_provider
 from .planner.service import today_ist
 from .supabase import Supabase
 
@@ -39,7 +39,8 @@ class AiAnswer(BaseModel):
 
 
 class AiStatus(BaseModel):
-    server: bool  # a provider is configured
+    server: bool  # the server has a provider configured
+    own_key: bool  # the student uses their own key
     switched_on: bool  # the admins' kill switch
     ai_features: bool  # the student's setting
     never_send_content: bool
@@ -66,12 +67,30 @@ async def prefs_of(supabase: Supabase, user: CurrentUser) -> dict[str, bool]:
     return rows[0] if rows else {"ai_features": False, "never_send_content": False}
 
 
-async def require_opt_in(supabase: Supabase, user: CurrentUser, own_content: bool) -> None:
+async def own_provider(supabase: Supabase, user: CurrentUser) -> Provider | None:
+    """The student's own AI (change request #11), if they saved a key and chose to use it."""
+    rows = await supabase.rpc_rows("get_llm_key", {"p_user": user.id})  # service role only
+    if not rows:
+        return None
+    row = rows[0]
+    try:
+        return user_provider(supabase.http, row["provider"], row.get("model") or "", row["api_key"])
+    except ProviderError as exc:
+        raise AiUnavailable(exc.reason) from exc
+
+
+async def choose_provider(
+    supabase: Supabase, user: CurrentUser, server: Provider | None, own_content: bool
+) -> Provider | None:
+    """Which AI answers this student: their own key if they chose it, else the server's (if they
+    opted in). Raises AiUnavailable with a reason the UI shows."""
+    own = await own_provider(supabase, user)
     prefs = await prefs_of(supabase, user)
-    if not prefs["ai_features"]:
+    if own is None and not prefs["ai_features"]:
         raise AiUnavailable("Turn on AI features in Settings to use this")
     if own_content and prefs["never_send_content"]:
         raise AiUnavailable("You chose never to send your own content to AI")
+    return own or server
 
 
 def answer(result: Completion, sources: list[dict[str, Any]] | None = None) -> AiAnswer:
@@ -81,8 +100,13 @@ def answer(result: Completion, sources: list[dict[str, Any]] | None = None) -> A
 @router.get("/status")
 async def status(user: UserDep, supabase: SupabaseDep, provider: ProviderDep) -> AiStatus:
     prefs = await prefs_of(supabase, user)
+    try:
+        own = await own_provider(supabase, user) is not None
+    except AiUnavailable:
+        own = True  # a key is saved, even if it can't be used right now
     return AiStatus(
         server=provider is not None,
+        own_key=own,
         switched_on=await ai_switched_on(supabase),
         ai_features=prefs["ai_features"],
         never_send_content=prefs["never_send_content"],
@@ -98,7 +122,7 @@ async def plan_explanation(
     body: PlanBody, user: UserDep, supabase: SupabaseDep, provider: ProviderDep
 ) -> AiAnswer:
     try:
-        await require_opt_in(supabase, user, own_content=True)
+        provider = await choose_provider(supabase, user, provider, own_content=True)
         start = today_ist()
         tasks = await supabase.select_as_user(
             user.access_token,
@@ -131,7 +155,7 @@ async def explain_topic(
     body: TopicBody, user: UserDep, supabase: SupabaseDep, provider: ProviderDep
 ) -> AiAnswer:
     try:
-        await require_opt_in(supabase, user, own_content=False)
+        provider = await choose_provider(supabase, user, provider, own_content=False)
         rows = await supabase.select_as_user(
             user.access_token,
             "syllabus_topics",
@@ -157,7 +181,7 @@ async def search_answer(
     body: SearchBody, user: UserDep, supabase: SupabaseDep, provider: ProviderDep
 ) -> AiAnswer:
     try:
-        await require_opt_in(supabase, user, own_content=False)
+        provider = await choose_provider(supabase, user, provider, own_content=False)
         # Retrieval runs as the student, so private papers/notes of others never get in.
         sources = await supabase.rpc_as_user(
             user.access_token,
@@ -190,7 +214,7 @@ async def example_answer(
     body: ExampleBody, user: UserDep, supabase: SupabaseDep, provider: ProviderDep
 ) -> AiAnswer:
     try:
-        await require_opt_in(supabase, user, own_content=False)
+        provider = await choose_provider(supabase, user, provider, own_content=False)
         rows = await supabase.select_as_user(
             user.access_token, "questions", {"id": f"eq.{body.question_id}", "select": "text,marks"}
         )

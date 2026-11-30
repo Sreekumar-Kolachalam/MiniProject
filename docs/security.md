@@ -61,3 +61,9 @@ What protects student data, and how each part is tested. Decisions: 0010 (deleti
 - Never send names, emails or roll numbers to an LLM (Phase 4 layer is opt-in and off by default).
 - Never put the service-role key in the web app or any `NEXT_PUBLIC_` variable.
 - Never add a table with personal data without RLS and a two-user test.
+
+## 8. Students' own AI keys (decision 0016)
+- Sent once over HTTPS to the AI service, tested with one tiny request, then stored **encrypted in Supabase Vault**. Only service-role functions (`save_llm_key`, `get_llm_key`, `delete_llm_key`) touch them; students can't read keys (not even their own), the Vault, or where a key is stored. They see provider, model and the last 4 characters.
+- Keys only ever go to a fixed list of HTTPS provider hosts (no custom URLs, so no server-side request forgery). Never logged, never returned in responses or errors.
+- Key tests are limited to 5/hour per student. Own-key AI is capped at 200 requests/day.
+- Removing the key, or deleting the account, deletes the Vault secret. Tests: `supabase/tests/own_keys.sql`, `services/ai/tests/test_own_keys.py`.

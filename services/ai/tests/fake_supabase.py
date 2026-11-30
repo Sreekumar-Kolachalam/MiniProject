@@ -33,6 +33,7 @@ class FakeSupabase:
     topics: dict[str, str] = field(default_factory=dict)  # topic_id -> subject_id
     notes: dict[str, dict[str, Any]] = field(default_factory=dict)
     replaced: list[str] = field(default_factory=list)
+    saved_keys: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
     table_rows: dict[str, list[dict[str, Any]]] = field(default_factory=dict)  # canned selects
     rate_counts: dict[tuple[str, str], int] = field(default_factory=dict)
 
@@ -179,6 +180,11 @@ class FakeSupabase:
                 "file_hash": params["p_file_hash"],
             }
             return httpx.Response(200, json=[{"note_id": note_id, "duplicate": False}])
+        if name == "get_llm_key":
+            return httpx.Response(200, json=self.table_rows.get("get_llm_key", []))
+        if name in ("save_llm_key", "delete_llm_key"):
+            self.saved_keys.append((name, params))
+            return httpx.Response(204)
         if name == "hit_rate_limit":
             key = (params["p_user"], params["p_action"])
             if self.rate_counts.get(key, 0) >= params["p_limit"]:

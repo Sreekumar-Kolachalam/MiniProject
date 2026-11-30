@@ -10,6 +10,7 @@ export const assistantSourceSchema = z.object({
   last_updated: z.string(),
   source_url: z.string().nullable(),
   snippet: z.string(),
+  unconfirmed: z.boolean().optional(),
 });
 export const assistantAnswerSchema = z.object({
   known: z.boolean(),

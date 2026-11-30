@@ -11,7 +11,7 @@ from ..llm.providers import Provider
 from ..privacy import redact
 from ..supabase import Supabase
 from ..tagging.embedder import default_embedder
-from .answer import Hit, best_sentences, dont_know, is_relevant, rank_key
+from .answer import UNCONFIRMED_NOTE, Hit, best_sentences, dont_know, is_relevant, rank_key
 from .chunking import split_chunks
 
 MAX_SOURCES = 3
@@ -35,6 +35,7 @@ def to_hit(row: dict[str, Any]) -> Hit:
         last_updated=str(row["last_updated"]),
         similarity=float(row.get("similarity") or 0),
         score=float(row.get("fts_rank") or 0) + float(row.get("similarity") or 0),
+        trust=row.get("trust"),
     )
 
 
@@ -45,6 +46,7 @@ def citation(hit: Hit) -> dict[str, Any]:
         "last_updated": hit.last_updated,
         "source_url": hit.source_url,
         "snippet": hit.text[:400],
+        "unconfirmed": hit.unconfirmed,
     }
 
 
@@ -71,7 +73,14 @@ async def ai_answer(
 ) -> str | None:
     """A written answer from the sources only, or None when AI is not available."""
     sources = [
-        {"source": h.title, "year": h.last_updated, "title": "", "snippet": h.text} for h in hits
+        {
+            # The AI must know a source is unconfirmed, so it can say so (change request #12).
+            "source": f"{h.title} (UNCONFIRMED announcement)" if h.unconfirmed else h.title,
+            "year": h.last_updated,
+            "title": "",
+            "snippet": h.text,
+        }
+        for h in hits
     ]
     try:
         result = await complete(
@@ -102,9 +111,10 @@ async def ask(
         if NOT_FOUND.rstrip(".") in written:
             return Answer(known=False, answer=dont_know(question), mode="ai")
         return Answer(known=True, answer=written, mode="ai", sources=sources)
-    return Answer(
-        known=True, answer=best_sentences(question, hits[0].text), mode="search", sources=sources
-    )
+    text = best_sentences(question, hits[0].text)
+    if hits[0].unconfirmed:
+        text = f"{UNCONFIRMED_NOTE} {text}"
+    return Answer(known=True, answer=text, mode="search", sources=sources)
 
 
 async def ingest_kb_document(job: dict[str, Any], supabase: Supabase) -> None:

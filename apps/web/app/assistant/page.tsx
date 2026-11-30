@@ -12,8 +12,9 @@ export default function AssistantPage({ searchParams }: PageProps<"/assistant">)
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight">Ask the college</h1>
         <p className="text-sm text-muted-foreground">
-          Answers come only from your college&apos;s verified documents and trusted announcements, with the source and
-          date. If it isn&apos;t in them, you&apos;ll get &ldquo;I don&apos;t know&rdquo; and who to ask.
+          Answers come only from your college&apos;s verified documents and your class&apos;s announcements, with the
+          source and date. Unconfirmed announcements are marked so you can double-check them. If it isn&apos;t in any of
+          them, you&apos;ll get &ldquo;I don&apos;t know&rdquo; and who to ask.
         </p>
       </div>
       <Suspense fallback={<AssistantChat />}>

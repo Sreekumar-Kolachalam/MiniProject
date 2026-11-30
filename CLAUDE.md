@@ -65,5 +65,6 @@ docs/                architecture.md, PROGRESS.md, decisions/ (one short file pe
   sentence-transformers, pytest, httpx, supabase, ruff
 
 - **Approved 2026-11-29 for OCR (Step 1.4):** pytesseract (Python) and the Tesseract engine (Homebrew).
+- **Approved 2026-11-30 for change request #11 (bring your own AI key):** anthropic (Python SDK, for the Claude option).
 
 Anything else: ask first. See `docs/decisions/0006-autonomous-build-defaults.md` for the autonomous-build rules.

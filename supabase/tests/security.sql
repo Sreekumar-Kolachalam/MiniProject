@@ -36,7 +36,7 @@ select sec.check_eq(
    where grantee = 'anon' and table_schema = 'public' and privilege_type = 'SELECT'
      and table_name in ('exams', 'topic_confidence', 'study_plans', 'plan_tasks', 'notifications',
                         'notification_prefs', 'votes', 'flags', 'feedback', 'paper_uploads', 'profiles',
-                        'ai_prefs', 'app_flags', 'llm_cache', 'rate_events', 'student_subjects')),
+                        'ai_prefs', 'app_flags', 'llm_cache', 'rate_events', 'student_subjects', 'llm_settings')),
   null, 'logged-out visitors have no access to private tables');
 
 -- ---------------------------------------------------------------------------

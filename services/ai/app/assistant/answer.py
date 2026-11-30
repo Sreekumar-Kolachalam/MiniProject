@@ -34,6 +34,11 @@ class Hit:
     last_updated: str
     similarity: float
     score: float = 0.0  # full-text rank + similarity from kb_search
+    trust: str | None = None  # announcements: unverified / confirmed / official; documents: None
+
+    @property
+    def unconfirmed(self) -> bool:
+        return self.trust == "unverified"
 
 
 def key_words(question: str) -> list[str]:
@@ -173,10 +178,15 @@ def best_sentence_coverage(question: str, text: str) -> float:
     return max((coverage(question, line) for line in sentences(text)), default=0.0)
 
 
-def rank_key(question: str, hit: Hit) -> tuple[float, float, float]:
-    """Most of the question's words first, then the closest single sentence, then search score."""
+UNCONFIRMED_NOTE = "Unconfirmed announcement: check before relying on it."
+
+
+def rank_key(question: str, hit: Hit) -> tuple[float, int, float, float]:
+    """Most of the question's words first; at equal coverage, verified sources before unconfirmed
+    announcements (change request #12); then the closest single sentence, then search score."""
     return (
         -coverage(question, f"{hit.title} {hit.text}"),
+        1 if hit.unconfirmed else 0,
         -best_sentence_coverage(question, hit.text),
         -hit.score,
     )

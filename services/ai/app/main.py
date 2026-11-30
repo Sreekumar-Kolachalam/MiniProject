@@ -15,6 +15,7 @@ from .announcements import router as announcements_router
 from .assistant.router import router as assistant_router
 from .auth import CurrentUser, current_user, get_supabase
 from .config import get_settings
+from .llm.router import router as llm_router
 from .notes import router as notes_router
 from .papers import router as papers_router
 from .plans import router as plans_router
@@ -39,7 +40,7 @@ def create_app(allowed_origins: list[str]) -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=allowed_origins,
-        allow_methods=["GET", "POST"],
+        allow_methods=["GET", "POST", "DELETE"],
         allow_headers=["Authorization", "Content-Type"],
     )
     app.get("/health")(health)
@@ -54,6 +55,7 @@ def create_app(allowed_origins: list[str]) -> FastAPI:
     app.include_router(search_router)
     app.include_router(ai_router)
     app.include_router(assistant_router)
+    app.include_router(llm_router)
     return app
 
 

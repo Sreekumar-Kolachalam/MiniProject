@@ -752,3 +752,24 @@ All 21 build-guide steps are built and tested. Everything runs locally (database
 - Needs you: check the new topic list, then update the live database (`docs/YOUR-CHECKLIST.md`). New subjects have no past papers yet, so their plans use the syllabus only until papers are uploaded.
 
 **In simple words:** Students now pick their own subjects when they sign up (the semester's subjects are preloaded, they just choose their elective). Announcements can be any class update, and classmates press ↑ or ↓ to say whether it's true; 5 ups make it trusted, a clear majority of downs marks it disputed. "Study for exam" is the one place to plan: pick a subject, enter the exam date, and get what to study and when, with the past-paper questions for every topic.
+
+### Change requests #11–#12: choose your AI; announcements in Ask the college
+**Plan**
+1. #11 Decision 0016: "Standard (no AI)" or "AI with my own key". The AI only writes and explains (Ask the college, search answers, explain simply, example answers, plan text); marks, repeats and plans stay calculated.
+2. Keys: `llm_settings` (owner can read the safe columns and switch back to standard) + the key itself in **Supabase Vault** (encrypted). Save/read/delete only through service-role functions; never sent back to the browser; deleted with the account.
+3. Providers: a fixed list (OpenAI, Google Gemini, Groq, OpenRouter, DeepSeek, Mistral through the OpenAI-compatible API; Claude through the `anthropic` SDK). No custom URLs (so the server can't be pointed at internal addresses). "Test key" makes one tiny call before saving; limited to 5 tests an hour per student.
+4. Per-student AI: own key → their provider (still redacted, still behind the admin kill switch, sanity limit 200/day); otherwise the server provider (if any) as before.
+5. #12 Ask the college also uses unconfirmed announcements, tagged "Unconfirmed: check before relying on it", ranked after documents and trusted posts; disputed ones never.
+6. Tests (SQL: Vault key unreadable by students, functions service-only; AI service; web), browser check, push, then the live database.
+
+**Built**
+- Migration `…000017_own_ai_keys.sql`: `llm_settings` (students read provider/model/last 4 and can switch mode; no key, no secret id) + Vault storage through `save_llm_key` / `get_llm_key` / `delete_llm_key` (service role only); the Vault secret is deleted with the key or the account. `kb_search` returns each announcement's trust level and includes unconfirmed (not disputed) posts.
+- AI service: `app/llm/providers.py` (fixed provider list; OpenAI-compatible adapter; Claude via the SDK with clear errors; keys never in messages); `app/llm/router.py` (`GET /llm/providers`, `POST /llm/key` test-then-save, `DELETE /llm/key`; 5 tests/hour); `choose_provider` picks the student's key or the server's AI; own-key cap 200/day. Assistant ranks verified sources first and labels unconfirmed ones (also for the AI).
+- Web: Settings → "Which AI should StudyPilot use?" (standard / own key; provider, model, key, Test & save; shows only "key ending 1234"; switch back keeps the key; Remove deletes it); "Ask AI" buttons also appear with an own key; Ask the college tags unconfirmed sources.
+- Decision 0016; `anthropic` added to the approved list and `requirements.txt`.
+- Tests: SQL `own_keys.sql` (17 checks), `assistant.sql` updated to the new rule; AI 330 (+24); web 207 (+8).
+
+**Checks**
+- ✅ Real round trip with a deliberately fake key: Groq refused it, the student saw "The provider rejected this key. Check it was copied fully.", nothing was stored (0 settings rows, 0 Vault secrets) and the key appears in no server log.
+- ✅ Ask the college answered "Is the library open till 10 pm during exams?" from an unconfirmed post, marked, with the verified library document as the second source; assistant evals unchanged (30/30, held-out 18/20).
+- Not testable here: a real working key (needs your own account with a provider).

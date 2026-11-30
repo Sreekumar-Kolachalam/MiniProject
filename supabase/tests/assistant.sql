@@ -57,16 +57,19 @@ values ('d0000000-0000-0000-0000-0000000000d1', 0, 'The principal of the institu
 update public.kb_documents set status = 'indexed' where id = 'd0000000-0000-0000-0000-0000000000d1';
 insert into public.announcements (college_id, title, body, author_id, state) values
   ('00000000-0000-0000-0000-000000000002', 'Principal meeting moved', 'The principal meets CSE students on Friday.', 'aaaaaaaa-0000-0000-0000-00000000000a', 'official'),
-  ('00000000-0000-0000-0000-000000000002', 'Principal rumour', 'Unverified principal post.', 'bbbbbbbb-0000-0000-0000-00000000000b', 'unverified');
+  ('00000000-0000-0000-0000-000000000002', 'Principal rumour', 'Unverified principal post.', 'bbbbbbbb-0000-0000-0000-00000000000b', 'unverified'),
+  ('00000000-0000-0000-0000-000000000002', 'Principal fake news', 'Disputed principal post.', 'bbbbbbbb-0000-0000-0000-00000000000b', 'disputed');
 
--- A student of the same college can read and search it; announcements only when trusted.
+-- A student of the same college can read and search it. Change request #12: trusted and unconfirmed
+-- announcements are found (each with its trust level); disputed ones never.
 select kbt.login('bbbbbbbb-0000-0000-0000-00000000000b');
 select kbt.check_eq((select count(*) from public.kb_chunks), 1::bigint, 'a student reads their college''s chunks');
 select kbt.check_eq(
-  (select string_agg(kind || ':' || title, ', ' order by kind) from public.kb_search('00000000-0000-0000-0000-000000000002', 'Who is the principal?')),
-  'announcement:Principal meeting moved, document:About (test)', 'kb_search finds the document and only the official announcement');
+  (select string_agg(kind || ':' || title || ':' || coalesce(trust, '-'), ', ' order by kind, title) from public.kb_search('00000000-0000-0000-0000-000000000002', 'Who is the principal?')),
+  'announcement:Principal meeting moved:official, announcement:Principal rumour:unverified, document:About (test):-',
+  'kb_search finds the document and official + unconfirmed posts (marked), never disputed ones');
 select kbt.check_eq(
-  (select count(*) from public.kb_search('00000000-0000-0000-0000-000000000002', 'principal hostel wifi')), 2::bigint,
+  (select count(*) from public.kb_search('00000000-0000-0000-0000-000000000002', 'principal hostel wifi')), 3::bigint, -- document + official + unconfirmed (disputed left out)
   'any query word is enough to be a candidate');
 do $$
 begin

@@ -302,3 +302,74 @@ def test_a_document_deleted_before_indexing_is_skipped_quietly() -> None:
 
     asyncio.run(go())  # no error, so the worker doesn't retry
     assert "kb_chunks" not in fake.inserted and not fake.patches
+
+
+# -- change request #12: unconfirmed announcements --------------------------------------------
+
+
+def test_unconfirmed_announcements_can_answer_but_are_clearly_marked() -> None:
+    post = {
+        **PRINCIPAL,
+        "kind": "announcement",
+        "title": "Library open late",
+        "text": "The library is open till 10 pm this week.",
+        "trust": "unverified",
+    }
+    result, _ = run_ask([post], "Is the library open late?")
+    assert result.known and result.answer.startswith(
+        "Unconfirmed announcement: check before relying on it."
+    )
+    assert result.sources[0]["unconfirmed"] is True
+
+
+def test_verified_sources_come_before_unconfirmed_ones() -> None:
+    rumour = {
+        **PRINCIPAL,
+        "kind": "announcement",
+        "title": "Principal",
+        "text": "The principal is Dr. Somebody Else.",
+        "trust": "unverified",
+        "fts_rank": 0.9,
+    }
+    result, _ = run_ask([rumour, PRINCIPAL], "Who is the principal?")
+    assert "Meera Rao" in result.answer and result.sources[0]["unconfirmed"] is False
+
+
+def test_the_ai_is_told_which_sources_are_unconfirmed() -> None:
+    from app.assistant.service import ai_answer  # noqa: PLC0415
+
+    seen: list[str] = []
+
+    class Spy:
+        name, model, own_key = "spy", "m", True
+
+        async def generate(self, system: str, prompt: str, max_tokens: int) -> str:
+            seen.append(prompt)
+            return "Maybe [1]."
+
+    import httpx  # noqa: PLC0415
+
+    from app.config import Settings  # noqa: PLC0415
+    from app.supabase import Supabase  # noqa: PLC0415
+
+    settings = Settings(
+        supabase_url="http://s.test", supabase_anon_key="a", supabase_service_role_key="service-key"
+    )
+    post = Hit(
+        "announcement",
+        "Library open late",
+        "Open till 10 pm.",
+        None,
+        "2026-12-01",
+        0.0,
+        trust="unverified",
+    )
+
+    async def go() -> None:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(FakeSupabase())) as client:
+            await ai_answer(
+                Supabase(settings, client), Spy(), "u1", "Is the library open late?", [post]
+            )
+
+    asyncio.run(go())
+    assert "Library open late (UNCONFIRMED announcement)" in seen[0]

@@ -12,7 +12,8 @@ from ..privacy import redact
 from ..supabase import Supabase, SupabaseError
 from .providers import Provider, ProviderError
 
-DAILY_LIMIT = 20
+DAILY_LIMIT = 20  # with the server's model (we pay)
+OWN_KEY_DAILY_LIMIT = 200  # with a student's own key (they pay; a sanity cap against runaway use)
 DAY = "86400 seconds"
 DEFAULT_MAX_TOKENS = 800
 
@@ -66,18 +67,23 @@ async def complete(
     if cached:
         return Completion(cached[0]["output"], cached=True)
 
+    own_key = bool(getattr(provider, "own_key", False))
     if user_id is not None:
+        action, limit = ("ai_own", OWN_KEY_DAILY_LIMIT) if own_key else ("ai", DAILY_LIMIT)
         allowed = await supabase.rpc_scalar(
             "hit_rate_limit",
-            {"p_user": user_id, "p_action": "ai", "p_limit": DAILY_LIMIT, "p_window": DAY},
+            {"p_user": user_id, "p_action": action, "p_limit": limit, "p_window": DAY},
         )
         if allowed is False:
-            raise AiUnavailable(f"You have used today's {DAILY_LIMIT} AI requests")
+            raise AiUnavailable(f"You have used today's {limit} AI requests")
 
     try:
         text = await provider.generate(system, prompt, max_tokens)
     except ProviderError as exc:
-        raise AiUnavailable("The AI model is not answering right now") from exc
+        # With their own key the student needs to know why (e.g. key rejected, no credit).
+        raise AiUnavailable(
+            exc.reason if own_key else "The AI model is not answering right now"
+        ) from exc
     if not text:
         raise AiUnavailable("The AI model gave an empty answer")
     await supabase.upsert_as_service(

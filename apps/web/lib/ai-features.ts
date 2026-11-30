@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { aiRequest } from "./ai";
+import { aiBaseUrl, aiRequest } from "./ai";
 
 /** Optional AI features (decision 0014). The app works fully without them. */
 
@@ -43,4 +43,44 @@ export const AI_PREFS_DEFAULT: AiPrefs = { ai_features: false, never_send_conten
 export function sourceLabel(source: AiAnswer["sources"][number], index: number): string {
   const where = [source.source ?? source.kind, source.year].filter(Boolean).join(", ");
   return `[${index + 1}] ${source.title ?? "Untitled"}${where ? ` (${where})` : ""}`;
+}
+
+// -- A student's own AI key (change request #11) ---------------------------------------------
+
+export type LlmMode = "standard" | "own_key";
+export type LlmSettings = { mode: LlmMode; provider: string | null; model: string | null; key_hint: string | null };
+export const LLM_DEFAULT: LlmSettings = { mode: "standard", provider: null, model: null, key_hint: null };
+
+/** Same fixed list as the AI service (services/ai/app/llm/providers.py). Keys only ever go to these. */
+export const LLM_PROVIDERS = [
+  { id: "openai", label: "OpenAI", example: "gpt-4o-mini", keyHint: "sk-…" },
+  { id: "gemini", label: "Google Gemini", example: "gemini-2.5-flash", keyHint: "AIza…" },
+  { id: "anthropic", label: "Anthropic Claude", example: "claude-opus-5-5", keyHint: "sk-ant-…" },
+  { id: "groq", label: "Groq", example: "llama-3.3-70b-versatile", keyHint: "gsk_…" },
+  { id: "openrouter", label: "OpenRouter (many models)", example: "openai/gpt-4o-mini", keyHint: "sk-or-…" },
+  { id: "deepseek", label: "DeepSeek", example: "deepseek-chat", keyHint: "sk-…" },
+  { id: "mistral", label: "Mistral", example: "mistral-small-latest", keyHint: "…" },
+] as const;
+
+export function providerLabel(id: string | null): string {
+  return LLM_PROVIDERS.find((p) => p.id === id)?.label ?? "Unknown provider";
+}
+
+const keySavedSchema = z.object({ provider: z.string(), model: z.string(), key_hint: z.string() });
+
+/** Sends the key once to the AI service, which tests it and stores it encrypted. */
+export function saveLlmKey(
+  accessToken: string,
+  body: { provider: string; model: string; api_key: string },
+  fetchImpl: typeof fetch = fetch,
+) {
+  return aiRequest("/llm/key", accessToken, keySavedSchema, { method: "POST", body: JSON.stringify(body) }, fetchImpl);
+}
+
+export async function deleteLlmKey(accessToken: string, fetchImpl: typeof fetch = fetch): Promise<boolean> {
+  const response = await fetchImpl(`${aiBaseUrl()}/llm/key`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  return response.ok;
 }

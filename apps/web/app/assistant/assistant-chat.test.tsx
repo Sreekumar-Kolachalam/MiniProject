@@ -56,3 +56,17 @@ describe("AssistantChat", () => {
     expect(input.form?.getAttribute("method")).toBe("get");
   });
 });
+
+describe("AssistantChat: unconfirmed announcements (change request #12)", () => {
+  it("tags unconfirmed sources", async () => {
+    const ask = askWith({
+      known: true, answer: "Unconfirmed announcement: check before relying on it. The library is open till 10 pm.", mode: "search",
+      sources: [{ kind: "announcement", title: "Library open late", last_updated: "2026-12-01", source_url: null, snippet: "", unconfirmed: true }],
+    });
+    render(<AssistantChat ask={ask} />);
+    fireEvent.change(screen.getByLabelText("Your question"), { target: { value: "Is the library open late?" } });
+    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+    expect(await screen.findByText("Unconfirmed")).toBeTruthy();
+    expect(screen.getByText(/check before relying on it/)).toBeTruthy();
+  });
+});

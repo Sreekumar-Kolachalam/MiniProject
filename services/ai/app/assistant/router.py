@@ -5,8 +5,9 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from ..ai import ProviderDep, prefs_of
+from ..ai import ProviderDep, choose_provider
 from ..auth import CurrentUser, current_user, get_supabase
+from ..llm.client import AiUnavailable
 from ..ratelimit import rate_limit
 from ..supabase import Supabase
 from .answer import Hit
@@ -44,12 +45,16 @@ async def ask_question(
         # As the student: RLS keeps it to their college's documents and announcements.
         return await supabase.rpc_as_user(user.access_token, "kb_search", params)
 
-    prefs = await prefs_of(supabase, user)
+    # AI writes the answer only if the student chose it (own key, or opted in to the server's AI).
+    try:
+        chosen = await choose_provider(supabase, user, provider, own_content=False)
+    except AiUnavailable:
+        chosen, use_ai = None, False
+    else:
+        use_ai = True
 
     async def written(hits: list[Hit]) -> str | None:
-        return await ai_answer(supabase, provider, user.id, body.question, hits)
+        return await ai_answer(supabase, chosen, user.id, body.question, hits)
 
-    result = await ask(
-        search, college_id, body.question.strip(), ai=written if prefs["ai_features"] else None
-    )
+    result = await ask(search, college_id, body.question.strip(), ai=written if use_ai else None)
     return AnswerOut(**result.__dict__)
