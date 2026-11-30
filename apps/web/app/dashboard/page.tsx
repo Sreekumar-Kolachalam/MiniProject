@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { FeedbackButton } from "@/components/feedback/feedback-button";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { loadStudentSubjects } from "@/lib/my-subjects-server";
 import type { Subject } from "@/lib/onboarding";
 import { createClient } from "@/lib/supabase/server";
 
@@ -39,13 +40,11 @@ async function DashboardContent() {
   const college = Array.isArray(profile?.colleges) ? profile.colleges[0] : profile?.colleges;
   if (!profile || !college || !profile.branch || !profile.semester) redirect("/onboarding");
 
-  const { data: subjects, error } = await supabase
-    .from("subjects")
-    .select("id, university_id, code, name, scheme_year, branch, semester")
-    .eq("university_id", college.university_id)
-    .eq("branch", profile.branch)
-    .eq("semester", profile.semester)
-    .order("code");
+  // Each student's own subjects (change request #10); first visit -> pick them.
+  const ctx = await loadStudentSubjects(supabase, userId);
+  if (ctx && ctx.chosen.length === 0 && ctx.offered.length > 0) redirect("/onboarding/subjects");
+  const subjects = ctx?.chosen ?? [];
+  const error = ctx === null;
 
   return (
     <>
@@ -76,13 +75,19 @@ async function DashboardContent() {
           </CardHeader>
         </Card>
       )}
-      <h2 className="-mb-2 text-lg font-semibold">Subjects</h2>
+      <div className="-mb-2 flex items-baseline justify-between gap-3">
+        <h2 className="text-lg font-semibold">Subjects</h2>
+        <Link href="/onboarding/subjects" className="text-sm text-muted-foreground underline">Change my subjects</Link>
+      </div>
       <ul className="grid gap-3 sm:grid-cols-2">
         {(subjects ?? []).map((s: Subject) => (
           <li key={s.id}>
             <Card>
               <CardHeader>
-                <CardDescription className="font-mono">{s.code}</CardDescription>
+                <CardDescription className="flex items-center gap-2">
+                  <span className="font-mono">{s.code}</span>
+                  {s.kind === "elective" && <span className="rounded-full border px-2 text-[11px]">Elective</span>}
+                </CardDescription>
                 <CardTitle>{s.name}</CardTitle>
                 <CardDescription>
                   {s.scheme_year} scheme

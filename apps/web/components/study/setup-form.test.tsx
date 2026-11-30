@@ -34,7 +34,7 @@ describe("SetupForm", () => {
     fireEvent.change(screen.getByLabelText("Hours you can study a day"), { target: { value: "3" } });
     fireEvent.change(screen.getByLabelText(/Empirical Estimation Models/), { target: { value: "4" } });
     fireEvent.click(screen.getByRole("button", { name: "Make my plan" }));
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/plan"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/study/s"));
     expect(save).toHaveBeenCalledWith({ subjectId: "s", examDate: exam, hoursPerDay: 3, confidence: { t1: 4 } });
   });
 

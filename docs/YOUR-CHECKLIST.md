@@ -19,6 +19,11 @@ Tick them off top to bottom: each step needs the ones above it. Full details: `R
 - [ ] Authentication → Emails: Supabase's built-in email sends only a few login emails per hour. That's fine for testing; before a class uses it, set up custom SMTP (Resend works, step 6).
 - [ ] Project Settings → API: copy the **URL**, the **anon key** and the **service-role key**. The service-role key is secret: it goes only into Render (step 2), never into Vercel.
 
+### 1b. Update the live database with the new subjects, votes and types (after #8–#10)
+- [ ] Check the new topic list in `docs/sources/topics-to-check.txt` against the syllabus (CN, TOC, UNIX, RMIPR). Tell Claude what to fix.
+- [ ] Then, in the repo folder: `supabase db push --remote` (adds 2 migrations: the "disputed" state, and subjects/votes/types).
+- [ ] Then Supabase → SQL Editor → paste and run `supabase/catalogue/cse-5th-sem.sql` once (adds the 4 new subjects with their units and topics; safe to run again).
+
 ### 2. Render (the AI service)
 - [ ] render.com → New → Blueprint → pick this GitHub repo. It reads `render.yaml`.
 - [ ] Paste the variables: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `ALLOWED_ORIGINS` (your Vercel URL from step 3, e.g. `https://studypilot.vercel.app`). Leave the optional ones empty.

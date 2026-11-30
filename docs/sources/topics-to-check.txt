@@ -1,0 +1,233 @@
+NEW SUBJECTS: UNITS AND TOPICS (please check against the syllabus)
+
+BCS502  Computer Networks
+  Unit 1: Introduction; Physical Layer; Switching
+    - Data Communications
+    - Networks and Network Types
+    - Protocol Layering
+    - TCP/IP Protocol Suite
+    - The OSI Model
+    - Transmission Media: Guided Media
+    - Unguided Media: Wireless
+    - Packet Switching and its Types
+  Unit 2: Data Link Layer
+    - Error Detection and Correction: Block Coding
+    - Cyclic Codes
+    - Checksum
+    - DLC Services: Framing
+    - Flow Control and Error Control
+    - Connectionless and Connection-Oriented Services
+    - Data Link Layer Protocols
+    - High-Level Data Link Control (HDLC)
+    - Point-to-Point Protocol (PPP)
+    - Media Access Control: Random Access
+    - Media Access Control: Controlled Access
+  Unit 3: Network Layer
+    - Network Layer Services
+    - Packet Switching at the Network Layer
+    - IPv4 Addresses
+    - IPv4 Datagram
+    - IPv6 Datagram
+    - Introduction to Routing Algorithms
+    - Distance Vector Routing (DVR)
+    - Link State Routing (LSR)
+    - Path Vector Routing (PVR)
+    - Routing Information Protocol (RIP)
+    - Open Shortest Path First (OSPF)
+    - Border Gateway Protocol (BGP)
+    - Multicast Routing: MOSPF
+  Unit 4: Transport Layer
+    - Transport-Layer Services and Protocols
+    - User Datagram Protocol (UDP)
+    - TCP Services and Features
+    - TCP Segments
+    - TCP Connections
+    - TCP Flow Control
+    - TCP Error Control
+    - TCP Congestion Control
+  Unit 5: Application Layer
+    - Client-Server Programming
+    - World Wide Web and HTTP
+    - File Transfer Protocol (FTP)
+    - Electronic Mail
+    - Domain Name System (DNS)
+    - TELNET
+    - Secure Shell (SSH)
+
+BCS503  Theory of Computation
+  Unit 1: Finite Automata
+    - Introduction to Finite Automata
+    - Structural Representations
+    - Automata and Complexity
+    - Central Concepts of Automata Theory
+    - Deterministic Finite Automata (DFA)
+    - Nondeterministic Finite Automata (NFA)
+    - An Application: Text Search
+    - Finite Automata with Epsilon-Transitions
+  Unit 2: Regular Expressions and Regular Languages
+    - Regular Expressions
+    - Finite Automata and Regular Expressions
+    - Proving Languages not to be Regular
+    - Closure Properties of Regular Languages
+    - Equivalence and Minimization of Automata
+    - Applications of Regular Expressions
+  Unit 3: Context-Free Grammars and Pushdown Automata
+    - Context-Free Grammars
+    - Parse Trees
+    - Ambiguity in Grammars and Languages
+    - Definition of the Pushdown Automaton
+    - The Languages of a PDA
+    - Equivalence of PDAs and CFGs
+    - Deterministic Pushdown Automata
+  Unit 4: Properties of Context-Free Languages
+    - Normal Forms for Context-Free Grammars
+    - The Pumping Lemma for Context-Free Languages
+    - Closure Properties of Context-Free Languages
+  Unit 5: Turing Machines and Undecidability
+    - Problems That Computers Cannot Solve
+    - The Turing Machine
+    - Programming Techniques for Turing Machines
+    - Extensions to the Basic Turing Machine
+    - Undecidability: A Language That Is Not Recursively Enumerable
+
+BCS515C  Unix System Programming  (elective PE-1)
+  Unit 1: Introduction to Unix; Unix Files and Commands
+    - Unix Architecture and Components
+    - Features of Unix
+    - POSIX and the Single Unix Specification
+    - Unix Command Structure, Arguments and Options
+    - Basic Unix Commands (echo, printf, ls, who, date, passwd, cal)
+    - Internal and External Commands; the type Command
+    - The Root Login and the su Command
+    - Unix File Names, Types and Organization
+    - Hidden Files and Standard Directories
+    - The Home Directory and HOME Variable
+    - The PATH Variable
+    - Relative and Absolute Pathnames
+    - Directory Commands (pwd, cd, mkdir, rmdir)
+    - File Commands (cat, mv, rm, cp, wc, od)
+  Unit 2: File Permissions, the Shell and Shell Programming
+    - File Attributes and ls Options
+    - Changing File Permissions (relative and absolute)
+    - Directory Permissions
+    - The Shell's Interpretive Cycle and Wild Cards
+    - Standard Files and Redirection
+    - Pipes
+    - Basic and Extended Regular Expressions
+    - grep and egrep
+    - Ordinary and Environment Variables; .profile
+    - read and readonly
+    - Command Line Arguments
+    - exit and Exit Status
+    - Logical Operators for Conditional Execution
+    - The test Command
+    - if, while, for and case Statements
+    - set and shift Commands; Positional Parameters
+    - Here Document (<<) and trap
+  Unit 3: Unix Standardization, File I/O and the Process Environment
+    - Unix Standardization and Implementations
+    - File I/O: open, creat, read, write, close
+    - The fcntl Function
+    - Directories: mkdir, rmdir, chdir, fchdir, getcwd
+    - Device Special Files
+    - The main Function and Process Termination
+    - Command-Line Arguments and the Environment List
+    - Memory Layout of a C Program
+    - Shared Libraries and Memory Allocation
+    - Environment Variables
+    - setjmp and longjmp
+    - getrlimit and setrlimit
+  Unit 4: Process Control and Interprocess Communication
+    - Process Identifiers
+    - fork and vfork
+    - exit, wait, waitpid, wait3 and wait4
+    - Race Conditions
+    - exec Functions
+    - Overview of IPC Methods
+    - Pipes, popen and pclose
+    - Coprocesses
+    - FIFOs
+    - System V IPC
+    - Message Queues
+    - Semaphores
+    - Shared Memory
+    - Client-Server Properties
+    - Passing File Descriptors
+    - An Open Server
+  Unit 5: Signals and Daemon Processes
+    - Signal Concepts
+    - Signal Functions and SIGCLD Semantics
+    - kill and raise
+    - alarm and pause
+    - Signal Sets and sigprocmask
+    - sigpending and sigaction
+    - sigsetjmp and siglongjmp
+    - sigsuspend, abort and system
+    - sleep, nanosleep and clock_nanosleep
+    - sigqueue and Job-Control Signals
+    - Daemon Characteristics and Coding Rules
+    - Error Logging
+    - Daemon Client-Server Model
+
+BRMK557  Research Methodology & IPR
+  Unit 1: Introduction to Research; Research Ethics
+    - Meaning of Research
+    - Objectives of Engineering Research
+    - Motivation in Engineering Research
+    - Types of Engineering Research
+    - Finding and Solving a Worthwhile Problem
+    - Ethics in Engineering Research
+    - Types of Research Misconduct
+    - Ethical Issues Related to Authorship
+  Unit 2: Literature Review, Technical Reading, Attributions and Citations
+    - New and Existing Knowledge
+    - Analysis and Synthesis of Prior Art
+    - Bibliographic Databases (Web of Science, Google Scholar)
+    - Effective Search
+    - Conceptualizing Research
+    - Critical and Creative Reading
+    - Taking Notes While Reading
+    - Reading Mathematics, Algorithms and Datasheets
+    - Citations: Functions and Attributes
+    - Impact of Title and Keywords on Citations
+    - Knowledge Flow through Citation
+    - Citing Datasets and Styles for Citations
+    - Acknowledgments and Attributions
+  Unit 3: Intellectual Property; Patents
+    - Role of IP in Economic and Cultural Development
+    - IP Governance and IP as a Global Indicator of Innovation
+    - History of IP in India and Major Amendments
+    - Conditions for Obtaining Patent Protection
+    - Rights Associated with Patents and their Enforcement
+    - Inventions Eligible for Patenting and Non-Patentable Matters
+    - Patent Infringements
+    - Process of Patenting and Prior Art Search
+    - Patent Application Forms, Filing and Jurisdiction
+    - Publication, Opposition, Examination and Grant
+    - Validity and Commercialization of a Patent
+    - Patent Attorney/Agent and Worldwide Patents
+    - Types of Patent Applications and Fee Structure
+    - National Bodies Dealing with Patent Affairs; Utility Models
+  Unit 4: Copyrights and Trademarks
+    - Classes of and Criteria for Copyright
+    - Ownership and Copyrights of the Author
+    - Copyright Infringement and the Fair Use Doctrine
+    - Copyrights and the Internet; Non-Copyright Work
+    - Copyright Registration, Symbol and Validity
+    - Transfer of Copyrights, Adaptation and Joint Authorship
+    - Copyright Society, Board and CEAC
+    - International Copyright Agreements and Cases
+    - Trademarks: Eligibility and Who Can Apply
+    - Classification and Types of Trademarks
+    - Trademark Registration Process and Prior Art Search
+    - Case Law: Coca-Cola vs Bisleri
+  Unit 5: Industrial Designs; Geographical Indications; Case Studies
+    - Industrial Designs: Eligibility and Design Rights
+    - Registration and Protection Term of Industrial Designs
+    - Non-Protectable Designs and Cancellation
+    - Case Law: Apple vs Samsung
+    - Geographical Indications: Ownership and Rights
+    - GI Registration, Protection and Enforcement
+    - Collective or Certification Marks
+    - Patent Case Studies: Turmeric, Neem and Basmati
+    - IP Organizations, Schemes and Programmes in India

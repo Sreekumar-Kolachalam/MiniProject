@@ -11,6 +11,8 @@ export type Subject = {
   scheme_year: number;
   branch: string;
   semester: number;
+  kind?: "core" | "elective";
+  elective_group?: string | null;
 };
 
 export type OnboardingOptions = {

@@ -74,7 +74,7 @@ export function SetupForm({ subjectId, units, initialExamDate, initialConfidence
     try {
       const error = await save({ subjectId, examDate: result.examDate, hoursPerDay: result.hoursPerDay, confidence });
       if (error) setMessage(error);
-      else router.push("/plan");
+      else router.push(`/study/${subjectId}`);
     } catch {
       setMessage("Could not make the plan right now. Try again in a minute.");
     } finally {

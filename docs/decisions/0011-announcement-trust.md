@@ -7,3 +7,9 @@
 - Only confirmed/official deadlines appear on students' plans as deadlines; unverified ones are shown as "unconfirmed" and never change a plan.
 - Deadlines are read in Indian day-month-year order (`05/12` = 5 December) and always shown for the poster to confirm or edit.
 - **Moderation**: admins see open reports, can take a note down (private + uploader −1 reputation), remove an announcement, or **ban** a user. Banned users can still read and study but can't post, confirm, vote or report.
+
+## Update, 30 Nov 2026 (change request #8, decided by the project lead)
+- Posts can be any class update: deadline, test/exam, class cancelled/holiday, event, general notice (`announcements.kind`). A date is required only for deadlines and tests; only dated, trusted posts reach plans and reminders.
+- "Confirm" became **voting**: ↑ "this is true" (+1) and ↓ "this is false" (−1), one vote per student, changeable or removable (`confirmations.value`).
+- **5 upvotes → confirmed** (was 3 confirmations). **At least 3 downvotes and more down than up → disputed**: shown faded with a warning and kept off plans and reminders. Otherwise unverified. Recounted on every vote change.
+- Unchanged: rep/faculty posts are official at once, authors can't vote on their own posts, banned users can't vote, Report stays for spam.

@@ -8,9 +8,9 @@ afterEach(cleanup);
 describe("DestinationTiles", () => {
   it("shows the four main places as tiles with a short description", () => {
     render(<DestinationTiles />);
-    const plan = screen.getByRole("link", { name: /My plan/ });
-    expect(plan.getAttribute("href")).toBe("/plan");
-    expect(plan.textContent).toContain("What to study today");
+    const study = screen.getByRole("link", { name: /Study for exam/ });
+    expect(study.getAttribute("href")).toBe("/study");
+    expect(study.textContent).toContain("day-by-day plan");
     expect(screen.getByRole("link", { name: /Ask the college/ }).getAttribute("href")).toBe("/assistant");
     expect(screen.getAllByRole("link")).toHaveLength(4);
   });

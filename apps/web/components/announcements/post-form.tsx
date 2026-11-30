@@ -7,10 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { prepareAnnouncement, type PreparedAnnouncement } from "@/lib/ai";
-import { fromLocalInput, postSchema, SOURCE_LABEL, toLocalInput, type Source } from "@/lib/announcements";
+import { fromLocalInput, KIND_INFO, KINDS, postSchema, SOURCE_LABEL, toLocalInput, type Kind, type Source } from "@/lib/announcements";
 import { createClient } from "@/lib/supabase/client";
 
-type PostValues = { title: string; body: string; subject_id: string | null; source: Source; deadline: string | null };
+type PostValues = { title: string; body: string; subject_id: string | null; source: Source; kind: Kind; deadline: string | null };
 
 type Props = {
   collegeId: string;
@@ -28,6 +28,7 @@ export function PostForm({ collegeId, subjects, prepare, post }: Props) {
   const [body, setBody] = useState("");
   const [subjectId, setSubjectId] = useState("");
   const [source, setSource] = useState<Source>("class");
+  const [kind, setKind] = useState<Kind>("deadline");
   const [deadline, setDeadline] = useState("");
   const [checked, setChecked] = useState<PreparedAnnouncement | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -46,7 +47,7 @@ export function PostForm({ collegeId, subjects, prepare, post }: Props) {
   }
 
   async function check() {
-    const parsed = postSchema.safeParse({ title, body, source, deadline: null });
+    const parsed = postSchema.safeParse({ title, body, source, kind, deadline: null });
     if (!parsed.success) return setError(parsed.error.issues[0].message);
     setError(null);
     setBusy(true);
@@ -63,22 +64,34 @@ export function PostForm({ collegeId, subjects, prepare, post }: Props) {
   }
 
   async function submit() {
+    if (KIND_INFO[kind].needsDate && !deadline) return setError(`Add the date for this ${KIND_INFO[kind].label.toLowerCase()}.`);
     setBusy(true);
     const result = await (post ?? defaultPost)({
-      title: title.trim(), body: body.trim(), subject_id: subjectId || null, source,
+      title: title.trim(), body: body.trim(), subject_id: subjectId || null, source, kind,
       deadline: deadline ? fromLocalInput(deadline) : null,
     });
     setBusy(false);
     if (result) return setError(result);
-    setTitle(""); setBody(""); setChecked(null); setDeadline("");
+    setTitle(""); setBody(""); setChecked(null); setDeadline(""); setKind("deadline");
     router.refresh();
   }
 
   return (
     <section aria-label="Post an announcement" className="flex flex-col gap-3 rounded-xl border bg-card p-4">
+      <fieldset className="flex flex-col gap-1.5">
+        <legend className="mb-1.5 text-sm font-medium">What is it?</legend>
+        <div className="flex flex-wrap gap-1.5">
+          {KINDS.map((k) => (
+            <label key={k} className="cursor-pointer rounded-full border px-3 py-1 text-sm has-[:checked]:border-foreground has-[:checked]:bg-foreground has-[:checked]:text-background">
+              <input type="radio" name="ann-kind" value={k} checked={kind === k} onChange={() => setKind(k)} className="sr-only" />
+              {KIND_INFO[k].label}
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="ann-title">Title</Label>
-        <Input id="ann-title" value={title} onChange={(e) => { setTitle(e.target.value); setChecked(null); }} placeholder="e.g. IA-2 for BCS501 on 12/12" />
+        <Input id="ann-title" value={title} onChange={(e) => { setTitle(e.target.value); setChecked(null); }} placeholder={kind === "test" ? "e.g. IA-2 for BCS501 on 12/12" : kind === "cancelled" ? "e.g. No CN class on Friday" : kind === "event" ? "e.g. Tech fest registrations open" : kind === "notice" ? "e.g. Lab records to be submitted to the HOD" : "e.g. Mini project report due 15/12"} />
       </div>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="ann-body">Details (optional)</Label>
@@ -101,7 +114,7 @@ export function PostForm({ collegeId, subjects, prepare, post }: Props) {
       </div>
 
       {!checked ? (
-        <Button type="button" onClick={check} disabled={busy}>{busy ? "Checking…" : "Next: check the deadline"}</Button>
+        <Button type="button" onClick={check} disabled={busy}>{busy ? "Checking…" : KIND_INFO[kind].needsDate ? "Next: check the date" : "Next"}</Button>
       ) : (
         <>
           {checked.duplicates.length > 0 && (
@@ -110,14 +123,16 @@ export function PostForm({ collegeId, subjects, prepare, post }: Props) {
               <ul className="list-disc pl-5">
                 {checked.duplicates.map((d) => <li key={d.id}>{d.title} ({d.state})</li>)}
               </ul>
-              <p>If it&apos;s the same, confirm that post instead of posting again.</p>
+              <p>If it&apos;s the same, upvote that post instead of posting again.</p>
             </div>
           )}
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="ann-deadline">Deadline (India time)</Label>
+            <Label htmlFor="ann-deadline">
+              {KIND_INFO[kind].label === "Deadline" ? "Deadline" : "Date"} (India time){KIND_INFO[kind].needsDate ? "" : ", optional"}
+            </Label>
             <Input id="ann-deadline" type="datetime-local" value={deadline} onChange={(e) => setDeadline(e.target.value)} />
             <p className="text-xs text-muted-foreground">
-              {checked.matched ? `We read “${checked.matched}”. Check it's right.` : "We didn't find a date. Add one if there is a deadline."}
+              {checked.matched ? `We read “${checked.matched}”. Check it's right.` : KIND_INFO[kind].needsDate ? "We didn't find a date. Please add it." : "No date found. Add one if there is one."}
             </p>
           </div>
           <Button type="button" onClick={submit} disabled={busy}>{busy ? "Posting…" : "Post"}</Button>

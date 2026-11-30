@@ -53,5 +53,5 @@ export async function saveOnboarding(
   if (error) return { message: "Could not save your details. Please try again." };
 
   await capture("onboarding_done", userId, { semester: input.semester });
-  redirect("/dashboard");
+  redirect("/onboarding/subjects"); // step 2: the student's own subjects (change request #10)
 }

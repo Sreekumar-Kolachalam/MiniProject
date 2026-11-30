@@ -1,18 +1,31 @@
 import { describe, expect, it } from "vitest";
 
-import { canConfirm, deadlineParts, formatDeadline, fromLocalInput, splitDeadlines, toLocalInput, type Announcement } from "./announcements";
+import { applyVote, canVote, deadlineParts, formatDeadline, fromLocalInput, splitDeadlines, toLocalInput, type Announcement } from "./announcements";
 
 const a = (extra: Partial<Announcement>): Announcement => ({
-  id: "x", title: "IA-2", body: null, deadline: null, source: "class", state: "unverified",
-  subject_code: "BCS501", is_mine: false, confirmations: 0, confirmed_by_me: false, ...extra,
+  id: "x", title: "IA-2", body: null, deadline: null, source: "class", kind: "deadline", state: "unverified",
+  subject_code: "BCS501", is_mine: false, upvotes: 0, downvotes: 0, my_vote: null, ...extra,
 });
 
 describe("announcements", () => {
-  it("only lets other students confirm unverified posts once", () => {
-    expect(canConfirm(a({}))).toBe(true);
-    expect(canConfirm(a({ is_mine: true }))).toBe(false);
-    expect(canConfirm(a({ confirmed_by_me: true }))).toBe(false);
-    expect(canConfirm(a({ state: "confirmed" }))).toBe(false);
+  it("lets other students vote on any post except official ones", () => {
+    expect(canVote(a({}))).toBe(true);
+    expect(canVote(a({ state: "confirmed" }))).toBe(true);
+    expect(canVote(a({ is_mine: true }))).toBe(false);
+    expect(canVote(a({ state: "official" }))).toBe(false);
+  });
+
+  it("applies the trust rule: 5 up -> confirmed, 3+ down and more down than up -> disputed", () => {
+    expect(applyVote(a({ upvotes: 4 }), 1).state).toBe("confirmed");
+    expect(applyVote(a({ upvotes: 5, my_vote: 1 }), 1).state).toBe("unverified"); // took the vote back
+    expect(applyVote(a({ downvotes: 2 }), -1).state).toBe("disputed");
+    expect(applyVote(a({ upvotes: 4, downvotes: 2 }), -1).state).toBe("unverified"); // 3 down but not more than up
+    expect(applyVote(a({ state: "official" }), -1).state).toBe("official");
+  });
+
+  it("switching a vote moves it from one count to the other", () => {
+    const v = applyVote(a({ upvotes: 3, my_vote: 1 }), -1);
+    expect([v.upvotes, v.downvotes, v.my_vote]).toEqual([2, 1, -1]);
   });
 
   it("splits upcoming deadlines into trusted and unconfirmed, soonest first", () => {
@@ -22,6 +35,7 @@ describe("announcements", () => {
         a({ id: "late", state: "official", deadline: "2026-12-20T18:29:00Z" }),
         a({ id: "soon", state: "confirmed", deadline: "2026-12-01T18:29:00Z" }),
         a({ id: "rumour", deadline: "2026-12-05T18:29:00Z" }),
+        a({ id: "fake", state: "disputed", deadline: "2026-12-03T18:29:00Z" }),
         a({ id: "past", state: "official", deadline: "2026-11-01T18:29:00Z" }),
         a({ id: "nodate", state: "official" }),
       ],

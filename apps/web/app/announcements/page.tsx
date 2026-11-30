@@ -7,6 +7,7 @@ import { Plus } from "lucide-react";
 import { AnnouncementCard } from "@/components/announcements/announcement-card";
 import { PostForm } from "@/components/announcements/post-form";
 import { TabLinks } from "@/components/ui/tab-links";
+import { loadStudentSubjects } from "@/lib/my-subjects-server";
 import { loadAnnouncements } from "@/lib/announcements-server";
 import { createClient } from "@/lib/supabase/server";
 
@@ -19,8 +20,9 @@ export default function AnnouncementsPage({ searchParams }: PageProps<"/announce
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Announcements from your class</h1>
         <p className="text-sm text-muted-foreground">
-          Deadlines and changes shared by classmates. A post becomes trusted once 3 classmates confirm it, or a class
-          rep posts it. Only trusted ones reach your plan.
+          Deadlines, tests, cancelled classes, events and notices shared by classmates. Press ↑ if a post is true and ↓ if
+          it&apos;s false: 5 upvotes make it trusted (class reps&apos; posts are trusted straight away). Only trusted, dated
+          posts reach your plan.
         </p>
       </div>
       <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
@@ -45,13 +47,9 @@ async function Feed({ searchParams }: { searchParams: Promise<Record<string, str
   if (!profile?.college_id || !college) {
     return <p className="text-sm">Finish <Link href="/onboarding" className="underline">setting up your college</Link> to see announcements.</p>;
   }
-  const { data: subjects } = await supabase
-    .from("subjects")
-    .select("id, code")
-    .eq("university_id", college.university_id)
-    .eq("branch", profile.branch ?? "")
-    .eq("semester", profile.semester ?? 0)
-    .order("code");
+  // The student's own subjects (change request #10); before they pick, everything offered.
+  const ctx = await loadStudentSubjects(supabase, userId);
+  const subjects = ctx ? (ctx.chosen.length ? ctx.chosen : ctx.offered) : [];
   const subjectId = typeof subjectParam === "string" && subjects?.some((s) => s.id === subjectParam) ? subjectParam : undefined;
   const items = await loadAnnouncements(supabase, userId, subjectId);
 
@@ -68,7 +66,7 @@ async function Feed({ searchParams }: { searchParams: Promise<Record<string, str
         <details className="group w-full sm:w-auto [&[open]]:w-full">
           <summary className="inline-flex h-9 cursor-pointer list-none items-center gap-1.5 rounded-lg bg-foreground px-3 text-sm font-medium text-background hover:bg-foreground/90 [&::-webkit-details-marker]:hidden">
             <Plus className="size-4 transition-transform group-open:rotate-45" aria-hidden />
-            <span className="group-open:hidden">Post a deadline</span>
+            <span className="group-open:hidden">Post an update</span>
             <span className="hidden group-open:inline">Close</span>
           </summary>
           <div className="mt-3">
@@ -80,7 +78,7 @@ async function Feed({ searchParams }: { searchParams: Promise<Record<string, str
       {items?.length === 0 && (
         <div className="rounded-xl border border-dashed p-8 text-center">
           <p className="font-medium">No announcements yet</p>
-          <p className="mt-1 text-sm text-muted-foreground">Heard about a test or a deadline? Be the first to post it.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Heard about a test, a deadline or a cancelled class? Be the first to post it.</p>
         </div>
       )}
       <ul className="flex flex-col gap-3">

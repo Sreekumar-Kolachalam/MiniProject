@@ -29,11 +29,13 @@ $$;
 grant usage on schema an to authenticated;
 grant execute on all functions in schema an to authenticated;
 
--- a = author, b/c/d = classmates, r = class rep, x = admin (all same college)
+-- a = author, b/c/d/g/h/i = classmates, e = class rep, f = admin (all same college)
 insert into auth.users (id, email) values
   ('aaaaaaaa-0000-0000-0000-00000000000a', 'a@t'), ('bbbbbbbb-0000-0000-0000-00000000000b', 'b@t'),
   ('cccccccc-0000-0000-0000-00000000000c', 'c@t'), ('dddddddd-0000-0000-0000-00000000000d', 'd@t'),
-  ('eeeeeeee-0000-0000-0000-00000000000e', 'rep@t'), ('ffffffff-0000-0000-0000-00000000000f', 'admin@t');
+  ('eeeeeeee-0000-0000-0000-00000000000e', 'rep@t'), ('ffffffff-0000-0000-0000-00000000000f', 'admin@t'),
+  ('99999999-0000-0000-0000-000000000001', 'g@t'), ('99999999-0000-0000-0000-000000000002', 'h@t'),
+  ('99999999-0000-0000-0000-000000000003', 'i@t');
 update public.profiles set college_id = '00000000-0000-0000-0000-000000000002';
 update public.profiles set role = 'rep' where id = 'eeeeeeee-0000-0000-0000-00000000000e';
 update public.profiles set role = 'admin' where id = 'ffffffff-0000-0000-0000-00000000000f';
@@ -63,23 +65,81 @@ exception when check_violation then
 end;
 $$;
 
--- Three classmates confirm -> confirmed.
+-- Change request #8: up/down votes. 5 upvotes -> confirmed (was 3 confirmations).
 select an.login('bbbbbbbb-0000-0000-0000-00000000000b');
 insert into public.confirmations (announcement_id) values ('a1000000-0000-0000-0000-000000000001');
+select an.check_eq((select value from public.confirmations where user_id = 'bbbbbbbb-0000-0000-0000-00000000000b'), 1::smallint, 'a vote is an upvote unless said otherwise');
 select an.login('cccccccc-0000-0000-0000-00000000000c');
-insert into public.confirmations (announcement_id) values ('a1000000-0000-0000-0000-000000000001');
-select an.check_eq(an.state('a1000000-0000-0000-0000-000000000001'), 'unverified', 'two confirmations are not enough');
+insert into public.confirmations (announcement_id, value) values ('a1000000-0000-0000-0000-000000000001', 1);
+select an.login('dddddddd-0000-0000-0000-00000000000d');
+insert into public.confirmations (announcement_id, value) values ('a1000000-0000-0000-0000-000000000001', 1);
+select an.check_eq(an.state('a1000000-0000-0000-0000-000000000001'), 'unverified', 'three upvotes are not enough any more');
 do $$
 begin
   insert into public.confirmations (announcement_id) values ('a1000000-0000-0000-0000-000000000001');
-  raise exception 'FAIL: confirmed twice';
+  raise exception 'FAIL: voted twice';
 exception when unique_violation then
-  raise notice 'ok: one confirmation per student';
+  raise notice 'ok: one vote per student';
 end;
 $$;
+select an.login('99999999-0000-0000-0000-000000000001');
+insert into public.confirmations (announcement_id, value) values ('a1000000-0000-0000-0000-000000000001', 1);
+select an.check_eq(an.state('a1000000-0000-0000-0000-000000000001'), 'unverified', 'four upvotes are not enough');
+select an.login('99999999-0000-0000-0000-000000000002');
+insert into public.confirmations (announcement_id, value) values ('a1000000-0000-0000-0000-000000000001', 1);
+select an.check_eq(an.state('a1000000-0000-0000-0000-000000000001'), 'confirmed', '5 distinct upvotes make it confirmed');
+
+-- Changing a vote recounts: one upvote turned down -> back to unverified.
+update public.confirmations set value = -1 where announcement_id = 'a1000000-0000-0000-0000-000000000001';
+select an.check_eq(an.state('a1000000-0000-0000-0000-000000000001'), 'unverified', 'switching an upvote to a downvote drops it below 5');
+select an.check_eq((select count(*) from public.confirmations where announcement_id = 'a1000000-0000-0000-0000-000000000001' and value = -1), 1::bigint, 'a student changed only their own vote');
+delete from public.confirmations where announcement_id = 'a1000000-0000-0000-0000-000000000001';
+select an.check_eq((select count(*) from public.confirmations where announcement_id = 'a1000000-0000-0000-0000-000000000001'), 4::bigint, 'a student can take their vote back');
+do $$
+begin
+  insert into public.confirmations (announcement_id, value) values ('a1000000-0000-0000-0000-000000000001', 2);
+  raise exception 'FAIL: vote of 2 accepted';
+exception when check_violation then
+  raise notice 'ok: votes are only +1 or -1';
+end;
+$$;
+-- Another student's vote can't be changed or removed.
+create temp table touched as select 0::bigint as n;
+grant all on touched to authenticated;
+with c as (update public.confirmations set value = -1 where user_id = 'bbbbbbbb-0000-0000-0000-00000000000b' returning 1)
+update touched set n = (select count(*) from c);
+with c as (delete from public.confirmations where user_id = 'bbbbbbbb-0000-0000-0000-00000000000b' returning 1)
+update touched set n = n + (select count(*) from c);
+select an.check_eq((select n from touched), 0::bigint, 'nobody can change or remove someone else''s vote');
+select an.login('99999999-0000-0000-0000-000000000002');
+insert into public.confirmations (announcement_id, value) values ('a1000000-0000-0000-0000-000000000001', 1);
+select an.check_eq(an.state('a1000000-0000-0000-0000-000000000001'), 'confirmed', 'back to 5 upvotes -> confirmed again');
+
+-- Downvotes: 3+ and more down than up -> disputed (kept off plans).
+select an.login('aaaaaaaa-0000-0000-0000-00000000000a');
+insert into public.announcements (id, college_id, title, source, kind)
+values ('a1000000-0000-0000-0000-000000000009', '00000000-0000-0000-0000-000000000002', 'No college tomorrow', 'group_message', 'cancelled');
+select an.check_eq((select kind from public.announcements where id = 'a1000000-0000-0000-0000-000000000009'), 'cancelled', 'posts can be other kinds than deadlines');
+do $$
+begin
+  insert into public.announcements (college_id, title, source, kind)
+  values ('00000000-0000-0000-0000-000000000002', 'Weird', 'class', 'party');
+  raise exception 'FAIL: unknown kind accepted';
+exception when check_violation then
+  raise notice 'ok: kind must be deadline / test / cancelled / event / notice';
+end;
+$$;
+select an.login('bbbbbbbb-0000-0000-0000-00000000000b');
+insert into public.confirmations (announcement_id, value) values ('a1000000-0000-0000-0000-000000000009', -1);
+select an.login('cccccccc-0000-0000-0000-00000000000c');
+insert into public.confirmations (announcement_id, value) values ('a1000000-0000-0000-0000-000000000009', -1);
+select an.check_eq(an.state('a1000000-0000-0000-0000-000000000009'), 'unverified', 'two downvotes are not enough to dispute');
 select an.login('dddddddd-0000-0000-0000-00000000000d');
-insert into public.confirmations (announcement_id) values ('a1000000-0000-0000-0000-000000000001');
-select an.check_eq(an.state('a1000000-0000-0000-0000-000000000001'), 'confirmed', '3 distinct students make it confirmed');
+insert into public.confirmations (announcement_id, value) values ('a1000000-0000-0000-0000-000000000009', -1);
+select an.check_eq(an.state('a1000000-0000-0000-0000-000000000009'), 'disputed', '3 downvotes and more down than up -> disputed');
+select an.login('99999999-0000-0000-0000-000000000003');
+insert into public.confirmations (announcement_id, value) values ('a1000000-0000-0000-0000-000000000009', 1);
+select an.check_eq(an.state('a1000000-0000-0000-0000-000000000009'), 'disputed', 'one upvote does not undo a clear dispute');
 
 -- Rep: posts are official at once; can approve a student's post.
 select an.login('eeeeeeee-0000-0000-0000-00000000000e');
@@ -144,7 +204,7 @@ exception when insufficient_privilege then
   raise notice 'ok: banned users cannot report';
 end;
 $$;
-select an.check_eq((select count(*) from public.announcements), 1::bigint, 'banned users can still read');
+select an.check_eq((select count(*) from public.announcements), 2::bigint, 'banned users can still read'); -- the remaining post + the 'No college tomorrow' notice
 
 reset role;
 \echo 'All announcement checks passed.'

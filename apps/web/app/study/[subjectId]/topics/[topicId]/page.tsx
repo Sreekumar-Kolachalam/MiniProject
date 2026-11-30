@@ -1,0 +1,157 @@
+import { BookOpen, CalendarDays, TrendingDown, TrendingUp } from "lucide-react";
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import { connection } from "next/server";
+import { Suspense } from "react";
+
+import { AskAi } from "@/components/ai/ask-ai";
+import { unitTagClass } from "@/components/analysis/repeated-questions";
+import { guideFor } from "@/lib/answer-guide";
+import { getAnalysis } from "@/lib/ai";
+import { loadAiPrefs } from "@/lib/ai-features-server";
+import type { Analysis } from "@/lib/analysis";
+import { KIND_LABEL, minutesLabel } from "@/lib/plan";
+import { likelyQuestions, shortDay, type PastQuestion } from "@/lib/study";
+import { loadStudy } from "@/lib/study-server";
+import { createClient } from "@/lib/supabase/server";
+import { cn } from "@/lib/utils";
+
+export const metadata = { title: "Topic · StudyPilot" };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** One topic: why it matters, the questions past papers ask on it, and when it's in your plan (#9). */
+export default function TopicStudyPage({ params }: PageProps<"/study/[subjectId]/topics/[topicId]">) {
+  return (
+    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 p-4 sm:p-6">
+      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading the topic…</p>}>
+        <Topic params={params} />
+      </Suspense>
+    </main>
+  );
+}
+
+type QuestionRow = { id: string; text: string; marks: number | null; paper: { year: number; exam_type: string } | { year: number; exam_type: string }[] | null };
+
+async function Topic({ params }: { params: Promise<{ subjectId: string; topicId: string }> }) {
+  await connection();
+  const { subjectId, topicId } = await params;
+  if (!UUID.test(subjectId) || !UUID.test(topicId)) notFound();
+  const supabase = await createClient();
+  const { data: claims } = await supabase.auth.getClaims();
+  const userId = claims?.claims?.sub;
+  if (!userId) redirect(`/login?next=/study/${subjectId}/topics/${topicId}`);
+
+  const [{ data: topic }, { data: qs }, { data: session }, study, ai] = await Promise.all([
+    supabase.from("syllabus_topics").select("id, name, unit:syllabus_units(unit_no, title, subject_id, subject:subjects(code, name))").eq("id", topicId).maybeSingle(),
+    supabase.from("questions").select("id, text, marks, paper:papers(year, exam_type)").eq("topic_id", topicId).limit(200),
+    supabase.auth.getSession(),
+    loadStudy(supabase, userId),
+    loadAiPrefs(),
+  ]);
+  const unit = topic ? (Array.isArray(topic.unit) ? topic.unit[0] : topic.unit) : null;
+  if (!topic || !unit || unit.subject_id !== subjectId) notFound();
+  const subject = Array.isArray(unit.subject) ? unit.subject[0] : unit.subject;
+
+  let analysis: Analysis | null = null;
+  try {
+    analysis = await getAnalysis(session.session?.access_token ?? "", subjectId);
+  } catch {
+    analysis = null; // still show questions and the plan
+  }
+  const stats = analysis?.topics.find((t) => t.topic_id === topicId);
+  const papers = analysis?.basis.papers ?? 0;
+  const questions: PastQuestion[] = ((qs ?? []) as QuestionRow[]).map((q) => {
+    const paper = Array.isArray(q.paper) ? q.paper[0] : q.paper;
+    return { id: q.id, text: q.text, marks: q.marks, year: paper?.year ?? 0, examType: paper?.exam_type ?? "" };
+  });
+  const likely = likelyQuestions(questions, (analysis?.repeats ?? []).filter((r) => r.topic_id === topicId));
+  const sessions = (study?.items.find((i) => i.subject.id === subjectId)?.tasks ?? []).filter((t) => t.topicId === topicId);
+
+  return (
+    <>
+      <Link href={`/study/${subjectId}`} className="text-sm text-muted-foreground underline">← {subject?.code ?? "Your plan"}</Link>
+      <header className="space-y-2">
+        <span className={cn("inline-block rounded-full px-2 py-0.5 text-xs font-medium", unitTagClass(unit.unit_no))}>Unit {unit.unit_no} · {unit.title}</span>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{topic.name}</h1>
+      </header>
+
+      <section aria-labelledby="why-title" className="grid gap-3 sm:grid-cols-3">
+        <h2 id="why-title" className="sr-only">Why it matters</h2>
+        <Stat label="Marks per paper" value={stats ? String(stats.marks_per_paper) : "–"} hint={papers ? `average over ${papers} papers` : "no past papers yet"} />
+        <Stat label="Asked in" value={stats ? `${stats.papers}/${papers}` : "–"} hint="past papers" />
+        <Stat
+          label="Trend"
+          value={stats?.trend === "rising" ? "Rising" : stats?.trend === "falling" ? "Falling" : stats ? "Steady" : "–"}
+          hint="lately"
+          icon={stats?.trend === "rising" ? <TrendingUp className="size-4" aria-hidden /> : stats?.trend === "falling" ? <TrendingDown className="size-4" aria-hidden /> : null}
+        />
+      </section>
+
+      <section aria-labelledby="q-title" className="flex flex-col gap-3">
+        <div>
+          <h2 id="q-title" className="text-lg font-semibold">Questions asked on this topic</h2>
+          <p className="text-sm text-muted-foreground">From previous papers, most likely first. Practise these.</p>
+        </div>
+        {likely.length === 0 ? (
+          <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">
+            No past-paper questions on this topic yet. They appear as papers are uploaded.
+          </p>
+        ) : (
+          <ol className="flex flex-col gap-3">
+            {likely.map(({ question: q, timesAsked, years }) => (
+              <li key={q.id} className="flex flex-col gap-2 rounded-xl border bg-card p-4">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {timesAsked > 1 && <span className="rounded-full bg-foreground px-2 py-0.5 text-xs font-semibold text-background">Asked {timesAsked}×</span>}
+                  {q.marks && <span className="rounded-full border px-2 py-0.5 text-xs">{q.marks} marks</span>}
+                  {years.map((y) => <span key={y} className="rounded-full border px-2 py-0.5 text-xs text-muted-foreground">{y}</span>)}
+                </div>
+                <Link href={`/questions/${q.id}`} className="font-medium leading-snug hover:underline">{q.text}</Link>
+                <ol aria-label="How to answer" className="flex flex-wrap gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
+                  {guideFor(q.text, q.marks).steps.map((step, i) => (
+                    <li key={step} className="inline-flex items-center gap-1">
+                      <span className="flex size-4 items-center justify-center rounded-full bg-muted text-[10px] font-semibold text-foreground">{i + 1}</span>
+                      {step}
+                    </li>
+                  ))}
+                </ol>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+
+      <section aria-labelledby="when-title" className="flex flex-col gap-2">
+        <h2 id="when-title" className="text-lg font-semibold">When it&apos;s in your plan</h2>
+        {sessions.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Not in your plan. <Link href={`/study/${subjectId}/setup`} className="underline">Change your plan</Link> if you want it.</p>
+        ) : (
+          <ul className="flex flex-col gap-1.5 text-sm">
+            {sessions.map((s) => (
+              <li key={s.id} className={cn("flex items-center gap-2", s.done && "text-muted-foreground line-through")}>
+                <CalendarDays className="size-4 shrink-0" aria-hidden />
+                {shortDay(s.date)} · {KIND_LABEL[s.kind]} · {minutesLabel(s.minutes)}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section aria-label="More help" className="flex flex-col gap-3">
+        <Link href={`/subjects/${subjectId}/notes?topic=${topicId}`} className="inline-flex w-fit items-center gap-2 rounded-lg border px-3 py-2 text-sm hover:bg-muted">
+          <BookOpen className="size-4" aria-hidden /> Notes on this topic
+        </Link>
+        {ai.ai_features && <AskAi label={`Explain “${topic.name}” simply`} feature={{ kind: "topic", body: { topic_id: topicId } }} />}
+      </section>
+    </>
+  );
+}
+
+function Stat({ label, value, hint, icon }: { label: string; value: string; hint: string; icon?: React.ReactNode }) {
+  return (
+    <div className="rounded-xl border bg-card p-4">
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="mt-1 inline-flex items-center gap-1.5 text-2xl font-semibold">{icon}{value}</p>
+      <p className="text-xs text-muted-foreground">{hint}</p>
+    </div>
+  );
+}

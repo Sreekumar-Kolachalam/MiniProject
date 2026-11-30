@@ -36,7 +36,7 @@ select sec.check_eq(
    where grantee = 'anon' and table_schema = 'public' and privilege_type = 'SELECT'
      and table_name in ('exams', 'topic_confidence', 'study_plans', 'plan_tasks', 'notifications',
                         'notification_prefs', 'votes', 'flags', 'feedback', 'paper_uploads', 'profiles',
-                        'ai_prefs', 'app_flags', 'llm_cache', 'rate_events')),
+                        'ai_prefs', 'app_flags', 'llm_cache', 'rate_events', 'student_subjects')),
   null, 'logged-out visitors have no access to private tables');
 
 -- ---------------------------------------------------------------------------
@@ -71,6 +71,7 @@ begin
     insert into public.feedback (user_id, message) values (u, 'hello');
     insert into public.paper_uploads (paper_id, user_id) values ('5ec00000-0000-0000-0000-0000000000a1', u) on conflict do nothing;
     insert into public.ai_prefs (user_id, ai_features) values (u, true);
+    insert into public.student_subjects (user_id, subject_id) values (u, (select subject from ids));
   end loop;
 end;
 $$;
@@ -105,11 +106,15 @@ begin
   with c as (update public.plan_tasks set done = true where plan_id = md5(b::text)::uuid returning 1) select count(*) into changed from c;
   with c as (delete from public.plan_tasks where plan_id = md5(b::text)::uuid returning 1) select count(*) into removed from c;
   insert into result values ('plan_tasks', seen, changed, removed);
+  -- student_subjects has no update at all; check read and delete.
+  select count(*) into seen from public.student_subjects where user_id = b;
+  with c as (delete from public.student_subjects where user_id = b returning 1) select count(*) into removed from c;
+  insert into result values ('student_subjects', seen, 0, removed);
 end;
 $$;
 select sec.check_eq((select string_agg(tbl, ', ' order by tbl) from result where seen + updated + deleted > 0), null,
   'A cannot read, change or delete B''s rows in any private table');
-select sec.check_eq((select count(*) from result), 11::bigint, 'all 11 private tables were checked');
+select sec.check_eq((select count(*) from result), 12::bigint, 'all 12 private tables were checked');
 
 -- Inserting rows in B's name fails everywhere.
 create temp table insert_result (tbl text, blocked boolean);
@@ -127,6 +132,7 @@ declare
     'insert into public.feedback (user_id, message) values (%L, ''as B'')',
     'insert into public.notification_prefs (user_id) values (%L)',
     'insert into public.ai_prefs (user_id) values (%L)',
+    'insert into public.student_subjects (user_id, subject_id) values (%L, ''00000000-0000-0000-0000-000000000005'')',
     'insert into public.confirmations (user_id, announcement_id) values (%L, ''5ec00000-0000-0000-0000-0000000000a2'')'
   ];
 begin

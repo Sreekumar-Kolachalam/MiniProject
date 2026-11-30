@@ -82,7 +82,7 @@ select rq_test.check_eq((select cardinality(array_positions(keywords, 'putnam'))
 
 -- A topic from another subject is refused.
 insert into public.subjects (id, university_id, code, name, scheme_year, branch, semester)
-values ('ffffffff-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-000000000001', 'BCS502', 'Other', 2022, 'CSE', 5);
+values ('ffffffff-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-000000000001', 'TEST999', 'Other (test only)', 2022, 'CSE', 5);
 insert into public.syllabus_units (id, subject_id, unit_no, title)
 values ('ffffffff-0000-0000-0000-0000000000f2', 'ffffffff-0000-0000-0000-0000000000f1', 1, 'Other unit');
 insert into public.syllabus_topics (id, unit_id, name)

@@ -10,12 +10,12 @@ afterEach(cleanup);
 
 describe("SiteHeader", () => {
   it("shows the main places, the theme switch and log out when signed in", () => {
-    pathname = "/plan";
+    pathname = "/study/abc";
     render(<SiteHeader />);
     const nav = screen.getByRole("navigation", { name: "Main" });
     const links = within(nav).getAllByRole("link").map((l) => l.textContent);
-    expect(links).toEqual(["My plan", "Announcements", "Search", "Ask the college"]);
-    expect(within(nav).getByRole("link", { name: "My plan" }).getAttribute("aria-current")).toBe("page");
+    expect(links).toEqual(["Study for exam", "Announcements", "Search", "Ask the college"]);
+    expect(within(nav).getByRole("link", { name: "Study for exam" }).getAttribute("aria-current")).toBe("page");
     expect(within(nav).getByRole("link", { name: "Search" }).getAttribute("aria-current")).toBeNull();
     expect(screen.getByRole("button", { name: /Switch to the/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Log out" })).toBeTruthy();

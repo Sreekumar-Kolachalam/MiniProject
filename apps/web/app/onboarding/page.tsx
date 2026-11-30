@@ -14,6 +14,7 @@ export default function OnboardingPage() {
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-6 p-6 pt-12">
       <div className="space-y-1">
+        <p className="text-sm text-muted-foreground">Step 1 of 2</p>
         <h1 className="text-2xl font-semibold tracking-tight">Tell us where you study</h1>
         <p className="text-sm text-muted-foreground">
           We use this to show your subjects and the right past papers.
