@@ -9,6 +9,10 @@ import { createClient } from "@/lib/supabase/client";
 type Props = {
   /** Injected in tests. Returns an error message or null. */
   send?: (page: string, message: string) => Promise<string | null>;
+  /** Start with the form open (used inside the account menu). */
+  startOpen?: boolean;
+  /** Called when the form is closed (Cancel), e.g. to go back to the menu. */
+  onClose?: () => void;
 };
 
 async function sendFeedback(page: string, message: string): Promise<string | null> {
@@ -19,9 +23,9 @@ async function sendFeedback(page: string, message: string): Promise<string | nul
   return error ? "Couldn't send that. Try again." : null;
 }
 
-export function FeedbackButton({ send = sendFeedback }: Props) {
+export function FeedbackButton({ send = sendFeedback, startOpen = false, onClose }: Props) {
   const page = usePathname() ?? "";
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   const [message, setMessage] = useState("");
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | { error: string }>("idle");
 
@@ -61,7 +65,7 @@ export function FeedbackButton({ send = sendFeedback }: Props) {
         <Button type="button" size="sm" onClick={submit} disabled={status === "sending"}>
           {status === "sending" ? "Sending…" : "Send"}
         </Button>
-        <Button type="button" size="sm" variant="ghost" onClick={() => setOpen(false)}>Close</Button>
+        <Button type="button" size="sm" variant="ghost" onClick={() => { setOpen(false); onClose?.(); }}>Close</Button>
       </div>
     </div>
   );

@@ -9,7 +9,7 @@ import { SiteHeader } from "./site-header";
 afterEach(cleanup);
 
 describe("SiteHeader", () => {
-  it("shows the main places, the theme switch and log out when signed in", () => {
+  it("shows the main places, the theme switch and the account menu when signed in", () => {
     pathname = "/study/abc";
     render(<SiteHeader />);
     const nav = screen.getByRole("navigation", { name: "Main" });
@@ -18,14 +18,14 @@ describe("SiteHeader", () => {
     expect(within(nav).getByRole("link", { name: "Study for exam" }).getAttribute("aria-current")).toBe("page");
     expect(within(nav).getByRole("link", { name: "Search" }).getAttribute("aria-current")).toBeNull();
     expect(screen.getByRole("button", { name: /Switch to the/ })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Log out" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Account and settings" })).toBeTruthy();
   });
 
   it("shows only the logo and theme switch on the login page", () => {
     pathname = "/login";
     render(<SiteHeader />);
     expect(screen.queryByRole("navigation", { name: "Main" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Log out" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Account and settings" })).toBeNull();
     expect(screen.getByRole("link", { name: "StudyPilot home" }).getAttribute("href")).toBe("/");
   });
 });

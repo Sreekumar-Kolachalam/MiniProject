@@ -1,20 +1,20 @@
 "use client";
 
-import { LogOut } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { Logo } from "@/components/brand/logo";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
-import { Button } from "@/components/ui/button";
 import { isProtectedPath } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
+import { AccountMenu } from "./account-menu";
 import { isActive, NAV_ITEMS } from "./nav-items";
 
 /**
  * One top bar for the whole app (change request #1): logo, the four main places with icons
- * (labels hidden on small screens), the theme switch and log out. Signed-out pages
+ * (labels hidden on small screens), the theme switch and the account menu (settings, subjects,
+ * college, privacy, feedback, log out). Signed-out pages
  * (login, privacy) get just the logo and the theme switch.
  */
 export function SiteHeader() {
@@ -50,13 +50,7 @@ export function SiteHeader() {
           </nav>
         )}
         <ThemeToggle />
-        {signedIn && (
-          <form action="/auth/signout" method="post">
-            <Button type="submit" variant="ghost" size="icon" aria-label="Log out" title="Log out">
-              <LogOut className="size-5" aria-hidden />
-            </Button>
-          </form>
-        )}
+        {signedIn && <AccountMenu />}
       </div>
     </header>
   );

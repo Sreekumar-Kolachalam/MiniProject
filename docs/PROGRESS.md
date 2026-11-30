@@ -773,3 +773,6 @@ All 21 build-guide steps are built and tested. Everything runs locally (database
 - ✅ Real round trip with a deliberately fake key: Groq refused it, the student saw "The provider rejected this key. Check it was copied fully.", nothing was stored (0 settings rows, 0 Vault secrets) and the key appears in no server log.
 - ✅ Ask the college answered "Is the library open till 10 pm during exams?" from an unconfirmed post, marked, with the verified library document as the second source; assistant evals unchanged (30/30, held-out 18/20).
 - Not testable here: a real working key (needs your own account with a provider).
+
+### Account menu in the top bar (user request, 30 Nov)
+- The dashboard's bottom links (Settings, Change college/branch/semester, Privacy, Feedback) plus "My subjects" and Log out moved into one **account menu** (person icon, top right, every signed-in page). It closes on choosing an item, Escape or clicking elsewhere; "Send feedback" opens the form inside the menu. Tests: web 211 (+4). Checked in the browser.
