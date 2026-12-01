@@ -33,6 +33,8 @@ LIMITS: dict[str, Limit] = {
     "prepare": Limit(60, HOUR, "announcement checks this hour"),
     "assistant": Limit(60, HOUR, "assistant questions this hour"),
     "llm_key": Limit(5, HOUR, "key tests this hour"),
+    "checkins": Limit(100, DAY, "check-ins today"),
+    "tutor": Limit(60, HOUR, "tutor messages this hour"),
 }
 
 

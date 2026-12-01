@@ -33,6 +33,8 @@ def test_every_limited_action_has_a_sane_limit() -> None:
         "prepare",
         "assistant",
         "llm_key",
+        "checkins",
+        "tutor",
     }
     for limit in LIMITS.values():
         assert limit.count > 0 and limit.window_seconds in (HOUR, DAY)

@@ -26,6 +26,19 @@ export type AiFeature =
   | { kind: "search-answer"; body: { q: string; subject_id?: string } }
   | { kind: "example-answer"; body: { question_id: string; guide: string } };
 
+/** Is any AI chosen? (Shows "Ask AI", tutor and explain buttons.) */
+export function aiChosen(llm: LlmSettings | null, prefs: AiPrefs): boolean {
+  return llm ? llm.mode !== "standard" : prefs.ai_features; // no choice yet: the old switch
+}
+
+/** The settings to show: a student who only had the old "AI features" switch on is on built-in AI. */
+export function effectiveLlm(llm: LlmSettings | null, prefs: AiPrefs): LlmSettings {
+  if (llm) return llm;
+  return prefs.ai_features ? { ...LLM_DEFAULT, mode: "builtin" } : LLM_DEFAULT;
+}
+
+export const aiStatusSchema = z.object({ server: z.boolean(), mode: z.string() }).passthrough();
+
 export function askAi(accessToken: string, feature: AiFeature, fetchImpl: typeof fetch = fetch): Promise<AiAnswer> {
   return aiRequest(
     `/ai/${feature.kind}`,
@@ -45,9 +58,9 @@ export function sourceLabel(source: AiAnswer["sources"][number], index: number):
   return `[${index + 1}] ${source.title ?? "Untitled"}${where ? ` (${where})` : ""}`;
 }
 
-// -- A student's own AI key (change request #11) ---------------------------------------------
+// -- Which AI: standard, StudyPilot's built-in AI (#15) or the student's own key (#11) --------
 
-export type LlmMode = "standard" | "own_key";
+export type LlmMode = "standard" | "builtin" | "own_key";
 export type LlmSettings = { mode: LlmMode; provider: string | null; model: string | null; key_hint: string | null };
 export const LLM_DEFAULT: LlmSettings = { mode: "standard", provider: null, model: null, key_hint: null };
 

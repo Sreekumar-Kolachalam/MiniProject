@@ -1,6 +1,10 @@
-"""Day-by-day study planner (no database, no LLM). Rules: docs/decisions/0009.
+"""Day-by-day study planner (no database, no LLM). Rules: decisions 0009 and 0017.
 
-priority(topic) = frequency x marks x (1 - confidence) x urgency(days to exam)
+priority(topic) = frequency x marks x (1 - knowledge) x urgency(days to exam)
+  knowledge = mastery from the learner model when the student has checked in on the topic,
+  else their confidence at setup.
+minutes(topic) = minutes by marks x the student's pace x the topic's difficulty (#13)
+Revisions are spaced by mastery: weaker topics come back sooner and more often.
 Each day: due revisions first, then PYQ practice on PYQ days, then study the
 highest-priority topics until the day's minutes are used up.
 """
@@ -8,12 +12,17 @@ highest-priority topics until the day's minutes are used up.
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
+from ..learner.model import LEVEL_LABEL, level_of, pace_note, revision_gaps
+
 SLOT = 15  # minutes: smallest planned block
 BASE_MINUTES, EXTRA_MINUTES = 45, 45
 SYLLABUS_ONLY_MINUTES = 60
 REVISION_MINUTES = 15
 REVISION_OFFSETS = (1, 3, 7, 14)
 LONG_RUN_DAYS = 10  # exams further away than this get 2 PYQ days instead of 1
+MIN_TOPIC_MINUTES, MAX_TOPIC_MINUTES = 30, 180  # after pace and difficulty
+EXTRA_SESSION_BELOW = 3  # understanding 1-2 after studying -> one more session
+HARDER, EASIER = 1.15, 0.85  # topic difficulty worth mentioning
 
 
 @dataclass(frozen=True)
@@ -37,6 +46,13 @@ class SubjectInput:
     repeats: list[str] = field(default_factory=list)  # most repeated questions, for PYQ tasks
     syllabus_only: bool = False
     studied_minutes: dict[str, int] = field(default_factory=dict)  # for replanning
+    # The learner model (#13). Defaults = no check-ins yet = the plan by marks alone.
+    pace: float = 1.0
+    difficulty: dict[str, float] = field(default_factory=dict)  # topic_id -> 0.75..1.5
+    mastery: dict[str, float] = field(default_factory=dict)  # topic_id -> 0..1, from check-ins
+    understanding: dict[str, int] = field(default_factory=dict)  # latest rating 1..5
+    studied_on: dict[str, date] = field(default_factory=dict)  # first study day, for revisions
+    revised: set[tuple[str, date]] = field(default_factory=set)  # revisions already done
 
 
 @dataclass
@@ -74,15 +90,26 @@ def topic_minutes(topic: TopicStats, max_marks: float, syllabus_only: bool) -> i
     return round_slot(BASE_MINUTES + EXTRA_MINUTES * topic.marks_per_paper / max_marks)
 
 
-def base_priority(
-    topic: TopicStats, max_marks: float, confidence: int, syllabus_only: bool
+def adapted_minutes(base: int, pace: float, difficulty: float) -> int:
+    """Time for this student on this topic: base x pace x difficulty, in 15-minute slots."""
+    return round_slot(min(max(base * pace * difficulty, MIN_TOPIC_MINUTES), MAX_TOPIC_MINUTES))
+
+
+def knowledge_priority(
+    topic: TopicStats, max_marks: float, knowledge: float, syllabus_only: bool
 ) -> float:
     if syllabus_only or max_marks <= 0:
         frequency = marks = 1.0
     else:
         frequency = 0.2 + topic.paper_share
         marks = 0.5 + topic.marks_per_paper / max_marks
-    return frequency * marks * (1 - confidence_norm(confidence))
+    return frequency * marks * (1 - min(max(knowledge, 0.0), 1.0))
+
+
+def base_priority(
+    topic: TopicStats, max_marks: float, confidence: int, syllabus_only: bool
+) -> float:
+    return knowledge_priority(topic, max_marks, confidence_norm(confidence), syllabus_only)
 
 
 def pyq_days(exam_date: date, start: date) -> set[date]:
@@ -95,16 +122,36 @@ def pyq_days(exam_date: date, start: date) -> set[date]:
     }
 
 
-def study_reason(t: TopicStats, confidence: int, syllabus_only: bool) -> str:
+def study_reason(
+    t: TopicStats, confidence: int, syllabus_only: bool, extras: list[str] | None = None
+) -> str:
     if syllabus_only:
-        return f"{t.name}: in your syllabus (no past papers yet); your confidence {confidence}/5"
-    asked = (
-        f"asked in {t.in_last_n} of the last {t.last_n} papers"
-        if t.last_n
-        else f"asked in {t.papers} papers"
-    )
-    marks = f"about {t.marks_per_paper:.0f} marks per paper"
-    return f"{t.name}: {asked}, {marks}; your confidence {confidence}/5"
+        base = f"{t.name}: in your syllabus (no past papers yet); your confidence {confidence}/5"
+    else:
+        asked = (
+            f"asked in {t.in_last_n} of the last {t.last_n} papers"
+            if t.last_n
+            else f"asked in {t.papers} papers"
+        )
+        marks = f"about {t.marks_per_paper:.0f} marks per paper"
+        base = f"{t.name}: {asked}, {marks}; your confidence {confidence}/5"
+    return "; ".join([base, *(extras or [])])
+
+
+def adaptive_notes(s: SubjectInput, topic_id: str) -> list[str]:
+    """Why this student's plan differs from the plan by marks alone (#13)."""
+    notes = []
+    if topic_id in s.mastery:
+        notes.append(f"from your check-ins you know about {s.mastery[topic_id]:.0%} of it")
+    d = s.difficulty.get(topic_id, 1.0)
+    if d >= HARDER:
+        notes.append("classmates usually need longer on this topic")
+    elif d <= EASIER:
+        notes.append("classmates usually finish this topic quickly")
+    note = pace_note(s.pace)
+    if note:
+        notes.append(note)
+    return notes
 
 
 # -- the planner ---------------------------------------------------------------------------
@@ -116,6 +163,8 @@ class _Work:
     remaining: int
     confidence: int
     first_day: date | None = None
+    gaps: tuple[int, ...] = REVISION_OFFSETS
+    extras: list[str] = field(default_factory=list)
 
 
 def make_plan(
@@ -135,9 +184,9 @@ def make_plan(
     if not upcoming:
         return Plan([], notes)
 
-    work = _work_items(upcoming, notes)
-    pyq = {s.subject_id: pyq_days(s.exam_date, start) for s in upcoming}
     revisions: dict[date, list[_Work]] = {}
+    work = _work_items(upcoming, notes, start, revisions)
+    pyq = {s.subject_id: pyq_days(s.exam_date, start) for s in upcoming}
     tasks: list[Task] = []
     last_day = max(s.exam_date for s in upcoming) - timedelta(days=1)
     day = start
@@ -156,22 +205,64 @@ def make_plan(
     return Plan(sorted(tasks, key=lambda t: (t.date, t.kind != "revision", t.kind != "pyq")), notes)
 
 
-def _work_items(subjects: list[SubjectInput], notes: list[str]) -> list[_Work]:
+def _work_items(
+    subjects: list[SubjectInput],
+    notes: list[str],
+    start: date,
+    revisions: dict[date, list[_Work]],
+) -> list[_Work]:
     work = []
     for s in subjects:
         max_marks = max((t.marks_per_paper for t in s.topics), default=0.0)
         for t in s.topics:
-            c = s.confidence.get(t.topic_id, 1)
-            p = base_priority(t, max_marks, c, s.syllabus_only)
-            if p <= 0:
-                notes.append(f"{s.code}: skipped {t.name} (your confidence is {c}/5).")
+            w = _work_item(s, t, max_marks, notes)
+            if w is None:
                 continue
-            minutes = topic_minutes(t, max_marks, s.syllabus_only) - s.studied_minutes.get(
-                t.topic_id, 0
-            )
-            if minutes > 0:
-                work.append(_Work(s, t, p, round_slot(minutes), c))
+            first = s.studied_on.get(t.topic_id)
+            if first is not None:  # already studied: keep its revisions when replanning
+                w.first_day = first
+                _schedule_revisions(w, first, start, revisions)
+            work.append(w)
     return work
+
+
+def _work_item(s: SubjectInput, t: TopicStats, max_marks: float, notes: list[str]) -> _Work | None:
+    c = s.confidence.get(t.topic_id, 1)
+    mastery = s.mastery.get(t.topic_id)
+    knowledge = mastery if mastery is not None else confidence_norm(c)
+    p = knowledge_priority(t, max_marks, knowledge, s.syllabus_only)
+    if p <= 0:
+        why = "you know it well from your check-ins" if mastery is not None else ""
+        notes.append(f"{s.code}: skipped {t.name} ({why or f'your confidence is {c}/5'}).")
+        return None
+    total = adapted_minutes(
+        topic_minutes(t, max_marks, s.syllabus_only), s.pace, s.difficulty.get(t.topic_id, 1.0)
+    )
+    studied = s.studied_minutes.get(t.topic_id, 0)
+    remaining = total - studied
+    extras = adaptive_notes(s, t.topic_id)
+    rating = s.understanding.get(t.topic_id)
+    if (
+        remaining <= 0
+        and rating is not None
+        and rating < EXTRA_SESSION_BELOW
+        and studied < 2 * total
+    ):
+        remaining = max(total // 2, MIN_TOPIC_MINUTES)
+        extras = [f"you rated your understanding {rating}/5, so one more session", *extras]
+    return _Work(
+        s, t, p, round_slot(remaining) if remaining > 0 else 0, c,
+        gaps=revision_gaps(mastery), extras=extras,
+    )  # fmt: skip
+
+
+def _schedule_revisions(
+    w: _Work, first: date, start: date, revisions: dict[date, list[_Work]]
+) -> None:
+    for gap in w.gaps:
+        day = first + timedelta(days=gap)
+        if day >= start and (w.topic.topic_id, day) not in w.subject.revised:
+            revisions.setdefault(day, []).append(w)
 
 
 def _budget(day: date, hours: float, by_weekday: dict[int, float] | None) -> int:
@@ -191,6 +282,9 @@ def _plan_revisions(
             continue
         offset = (day - w.first_day).days if w.first_day else 0
         reason = f"{w.topic.name}: revision {offset} day(s) after you first studied it"
+        mastery = w.subject.mastery.get(w.topic.topic_id)
+        if mastery is not None:
+            reason += f"; spaced for your level ({LEVEL_LABEL[level_of(mastery)].lower()})"
         tasks.append(
             Task(day, w.subject.subject_id, w.topic.topic_id, REVISION_MINUTES, "revision", reason)
         )
@@ -243,9 +337,8 @@ def _plan_study(
         take = min(w.remaining, budget)
         if w.first_day is None:
             w.first_day = day
-            for off in REVISION_OFFSETS:
-                revisions.setdefault(day + timedelta(days=off), []).append(w)
-        reason = study_reason(w.topic, w.confidence, w.subject.syllabus_only)
+            _schedule_revisions(w, day, day, revisions)
+        reason = study_reason(w.topic, w.confidence, w.subject.syllabus_only, w.extras)
         tasks.append(Task(day, w.subject.subject_id, w.topic.topic_id, take, "study", reason))
         w.remaining -= take
         budget -= take

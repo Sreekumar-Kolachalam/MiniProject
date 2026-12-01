@@ -2,7 +2,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
-import { loadAiPrefsRaw, loadLlmSettings } from "@/lib/ai-features-server";
+import { builtinAiReady, loadAiPrefsRaw, loadLlmSettings } from "@/lib/ai-features-server";
 import { createClient } from "@/lib/supabase/server";
 
 import { AiModeSettings } from "./ai-mode-settings";
@@ -49,10 +49,10 @@ async function Reminders() {
 
 async function AiChoices() {
   await connection();
-  const [prefs, llm] = await Promise.all([loadAiPrefsRaw(), loadLlmSettings()]);
+  const [prefs, llm, ready] = await Promise.all([loadAiPrefsRaw(), loadLlmSettings(), builtinAiReady()]);
   return (
     <>
-      <AiModeSettings initial={llm} />
+      <AiModeSettings initial={llm} builtinReady={ready} />
       <AiSettings initial={prefs} />
     </>
   );

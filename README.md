@@ -89,11 +89,11 @@ Two services, one Supabase project. Do these in order.
   Students link their chat in Settings → Telegram (one-time code).
 - The worker sends due notifications every 5 minutes (daily plan 07:00 IST, deadline alerts, newly confirmed announcements). Without keys it records them as "skipped".
 
-### 5. Optional AI layer (decision 0014)
-- Off by default; the app works fully without it. Set `LLM_PROVIDER` on the AI service and worker:
+### 5. Optional AI layer: StudyPilot's built-in AI (decisions 0014, 0017)
+- Off by default; the app works fully without it. Set on the AI service (and worker):
+  - Hosted (recommended): `LLM_PROVIDER=groq` (or `gemini`, `openai`, `openrouter`, `deepseek`, `mistral`, `anthropic`) and `LLM_API_KEY=<the server's key>`; optional `LLM_MODEL` (defaults: Groq `llama-3.3-70b-versatile`, Gemini `gemini-2.5-flash`). Set a spending limit with the provider.
   - `ollama` (local dev): install Ollama, `ollama pull llama3.2`, optionally `LLM_MODEL` / `OLLAMA_URL`.
-  - `anthropic`: set `ANTHROPIC_API_KEY` (server only, set a monthly spend limit in the provider dashboard); needs the `anthropic` Python package, which is not installed yet (ask first, per CLAUDE.md).
-- Admins can switch AI off for everyone on `/admin/moderation`. Students opt in under Settings → AI features.
+- Students choose in Settings → "Which AI should StudyPilot use?": Standard, StudyPilot AI (built-in, 20/day) or their own key. Admins can switch AI off for everyone on `/admin/moderation`.
 
 ## CI
 `.github/workflows/ci.yml` runs lint and tests for the web app and the AI service on every push.

@@ -1,10 +1,11 @@
-import { GraduationCap, Megaphone, MessageCircleQuestion, Search, type LucideIcon } from "lucide-react";
+import { Bot, GraduationCap, Megaphone, MessageCircleQuestion, Search, type LucideIcon } from "lucide-react";
 
-/** The four main places in the app (change requests #1 and #4). */
+/** The main places in the app (change requests #1, #4 and #14). */
 export type NavItem = { href: string; label: string; hint: string; icon: LucideIcon };
 
 export const NAV_ITEMS: NavItem[] = [
   { href: "/study", label: "Study for exam", hint: "Pick a subject, get a day-by-day plan", icon: GraduationCap },
+  { href: "/tutor", label: "AI Tutor", hint: "Explains topics at your level, then checks you got it", icon: Bot },
   { href: "/announcements", label: "Announcements", hint: "Deadlines and changes from your class", icon: Megaphone },
   { href: "/search", label: "Search", hint: "Questions, notes and topics in one place", icon: Search },
   { href: "/assistant", label: "Ask the college", hint: "Answers from your college's documents", icon: MessageCircleQuestion },

@@ -6,8 +6,11 @@ import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { replanPlan } from "@/lib/ai";
 import { capture } from "@/lib/analytics";
+import { sendCheckin, type CheckinResult } from "@/lib/learner";
 import { KIND_LABEL, minutesLabel, missedTasks, nextDays, tasksOn, type PlanTask } from "@/lib/plan";
 import { createClient } from "@/lib/supabase/client";
+
+import { CheckinForm, type CheckinAnswer } from "./checkin-form";
 
 type Props = {
   tasks: PlanTask[];
@@ -18,11 +21,21 @@ type Props = {
   /** Injected in tests. */
   setDone?: (taskId: string, done: boolean) => Promise<boolean>;
   replan?: (planId: string) => Promise<void>;
+  checkin?: (taskId: string, answer: CheckinAnswer) => Promise<CheckinResult>;
 };
 
 async function setDoneInDb(taskId: string, done: boolean): Promise<boolean> {
   const { error } = await createClient().from("plan_tasks").update({ done }).eq("id", taskId);
   return !error;
+}
+
+async function checkinWithSession(taskId: string, answer: CheckinAnswer): Promise<CheckinResult> {
+  const { data } = await createClient().auth.getSession();
+  return sendCheckin(data.session?.access_token ?? "", {
+    task_id: taskId,
+    actual_minutes: answer.actualMinutes,
+    understanding: answer.understanding,
+  });
 }
 
 async function replanWithSession(planId: string): Promise<void> {
@@ -38,17 +51,44 @@ export function PlanView({
   userId = "",
   setDone = setDoneInDb,
   replan = replanWithSession,
+  checkin = checkinWithSession,
 }: Props) {
   const router = useRouter();
   const [tasks, setTasks] = useState(initial);
   const [view, setView] = useState<"today" | "week">("today");
   const [error, setError] = useState<string | null>(null);
   const [replanning, startReplan] = useTransition();
+  const [checking, setChecking] = useState<string | null>(null); // task asking "how did it go?"
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const missed = missedTasks(tasks, today);
   const todays = tasksOn(tasks, today);
 
-  async function toggle(task: PlanTask) {
-    const done = !task.done;
+  function toggle(task: PlanTask) {
+    if (task.done) return void save(task, false);
+    setNotice(null);
+    setChecking(checking === task.id ? null : task.id);
+  }
+
+  async function saveCheckin(task: PlanTask, answer: CheckinAnswer) {
+    setSaving(true);
+    setError(null);
+    try {
+      const result = await checkin(task.id, answer);
+      setTasks((all) => all.map((t) => (t.id === task.id ? { ...t, done: true } : t)));
+      setChecking(null);
+      setNotice([result.message, result.pace_note && `Your pace: ${result.pace_note}.`].filter(Boolean).join(" "));
+      void capture("task_done", userId, { kind: task.kind, minutes: task.minutes, checkin: true });
+      router.refresh();
+    } catch {
+      setError("Couldn't save that. Check your connection and try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function save(task: PlanTask, done: boolean) {
+    setChecking(null);
     setTasks((all) => all.map((t) => (t.id === task.id ? { ...t, done } : t)));
     if (!(await setDone(task.id, done))) {
       setTasks((all) => all.map((t) => (t.id === task.id ? { ...t, done: !done } : t)));
@@ -82,6 +122,7 @@ export function PlanView({
         </div>
       )}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {notice && <p role="status" className="rounded-lg border bg-muted/40 p-3 text-sm">{notice}</p>}
 
       <div role="tablist" aria-label="Plan view" className="flex gap-2">
         {(["today", "week"] as const).map((v) => (
@@ -92,7 +133,21 @@ export function PlanView({
       </div>
 
       {view === "today" ? (
-        <TodayList tasks={todays} onToggle={toggle} />
+        <TodayList
+          tasks={todays}
+          onToggle={toggle}
+          checkinFor={(t) =>
+            checking === t.id ? (
+              <CheckinForm
+                planned={t.minutes}
+                askUnderstanding={Boolean(t.topic)}
+                busy={saving}
+                onSave={(answer) => void saveCheckin(t, answer)}
+                onSkip={() => void save(t, true)}
+              />
+            ) : null
+          }
+        />
       ) : (
         <WeekGrid tasks={tasks} today={today} />
       )}
@@ -109,7 +164,15 @@ export function PlanView({
   );
 }
 
-function TodayList({ tasks, onToggle }: { tasks: PlanTask[]; onToggle: (t: PlanTask) => void }) {
+function TodayList({
+  tasks,
+  onToggle,
+  checkinFor,
+}: {
+  tasks: PlanTask[];
+  onToggle: (t: PlanTask) => void;
+  checkinFor: (t: PlanTask) => React.ReactNode;
+}) {
   if (tasks.length === 0) return <p className="text-sm text-muted-foreground">Nothing planned for today. 🎉</p>;
   const total = tasks.reduce((sum, t) => sum + t.minutes, 0);
   return (
@@ -127,6 +190,7 @@ function TodayList({ tasks, onToggle }: { tasks: PlanTask[]; onToggle: (t: PlanT
                 <span className="text-xs text-muted-foreground">{t.subject} · {t.reason}</span>
               </span>
             </label>
+            {checkinFor(t)}
           </li>
         ))}
       </ul>

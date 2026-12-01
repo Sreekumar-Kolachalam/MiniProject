@@ -29,9 +29,11 @@ services:
         sync: false
       - key: EMBEDDINGS          # "off" on the free plan (image built without the ML library)
         value: "off"
-      - key: LLM_PROVIDER        # optional AI layer (decision 0014): off | ollama | anthropic
+      - key: LLM_PROVIDER        # built-in AI (decisions 0014, 0017): off | groq | gemini | anthropic | ...
         value: "off"
       - key: LLM_MODEL
+        sync: false
+      - key: LLM_API_KEY         # the built-in AI's key (server-side secret)
         sync: false
       - key: ANTHROPIC_API_KEY   # only with LLM_PROVIDER=anthropic (needs the anthropic package)
         sync: false

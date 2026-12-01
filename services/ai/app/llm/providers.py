@@ -1,6 +1,8 @@
 """Model providers behind one small interface (decisions 0014 and 0016).
 
-- Server provider: Ollama (local dev) or Claude, chosen by LLM_PROVIDER (off by default).
+- Server provider ("StudyPilot AI", the built-in choice, decision 0017): Ollama (local dev), Claude,
+  or any provider in the list below with the server's own key, chosen by LLM_PROVIDER and
+  LLM_API_KEY (off by default).
 - A student's own key (change request #11): one of a FIXED list of providers. Most speak the
   OpenAI-compatible chat API; Claude uses the official SDK. There are no custom URLs, so the
   server can never be pointed at internal addresses. Keys are never logged or put in errors.
@@ -130,11 +132,15 @@ class OllamaProvider:
 class OpenAICompatibleProvider:
     """Chat Completions API spoken by OpenAI, Gemini, Groq, OpenRouter, DeepSeek, Mistral, ..."""
 
-    own_key = True
-
     def __init__(
-        self, client: httpx.AsyncClient, info: ProviderInfo, api_key: str, model: str
+        self,
+        client: httpx.AsyncClient,
+        info: ProviderInfo,
+        api_key: str,
+        model: str,
+        own_key: bool = True,
     ) -> None:
+        self.own_key = own_key
         self._client = client
         self._info = info
         self._key = api_key
@@ -219,11 +225,18 @@ class ClaudeProvider:
 
 def get_provider(settings: Settings, client: httpx.AsyncClient) -> Provider | None:
     """The server's provider, or None when server AI is off or cannot start."""
+    name = settings.llm_provider
     try:
-        if settings.llm_provider == "ollama":
+        if name == "ollama":
             return OllamaProvider(client, settings.ollama_url, settings.llm_model)
-        if settings.llm_provider == "anthropic" and settings.anthropic_api_key:
-            return ClaudeProvider(settings.anthropic_api_key, settings.llm_model)
+        if name == "anthropic":
+            key = settings.llm_api_key or settings.anthropic_api_key
+            return ClaudeProvider(key, settings.llm_model) if key else None
+        info = PROVIDERS.get(name)
+        if info is not None and settings.llm_api_key:
+            return OpenAICompatibleProvider(
+                client, info, settings.llm_api_key, settings.llm_model, own_key=False
+            )
     except ProviderError:
         return None
     return None

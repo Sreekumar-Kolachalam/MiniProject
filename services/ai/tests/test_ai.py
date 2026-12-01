@@ -128,6 +128,7 @@ def test_kill_switch_turns_features_off(make_client, fake) -> None:
     status = client.get("/ai/status", headers=AUTH).json()
     assert status == {
         "server": True,
+        "mode": "builtin",  # the old "AI features" switch, no choice saved yet
         "own_key": False,
         "switched_on": False,
         "ai_features": True,

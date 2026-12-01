@@ -24,6 +24,11 @@ Tick them off top to bottom: each step needs the ones above it. Full details: `R
 - [x] Then, in the repo folder: `supabase db push --remote` (adds 2 migrations: the "disputed" state, and subjects/votes/types). Done by Claude on 30 Nov at your request.
 - [x] Then Supabase → SQL Editor → paste and run `supabase/catalogue/cse-5th-sem.sql` once (adds the 4 new subjects with their units and topics; safe to run again). Done by Claude on 30 Nov (via `supabase db query --remote`); verified 5 subjects, 0 tables without RLS.
 
+### 1c. Adaptive plans, AI tutor, built-in AI (after #13–#15, 1 Dec)
+- [ ] Update the live database: `supabase db push --remote` (adds migration 18: check-ins, quick checks, tutor chats, the built-in AI choice). Claude can do this when you say so.
+- [ ] Switch on StudyPilot's built-in AI: get a free API key (Groq: console.groq.com → API Keys, or Google AI Studio → Get API key), then Render → studypilot-ai → Environment: `LLM_PROVIDER=groq` (or `gemini`) and `LLM_API_KEY=<the key>`. Set a spending limit if the provider offers one. Never paste the key in chat or in Vercel.
+- [ ] Try it: Settings → "StudyPilot AI (built-in)" → a topic page → "Answer & explain with AI", then AI Tutor.
+
 ### 2. Render (the AI service)
 - [ ] render.com → New → Blueprint → pick this GitHub repo. It reads `render.yaml`.
 - [ ] Paste the variables: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `ALLOWED_ORIGINS` (your Vercel URL from step 3, e.g. `https://studypilot.vercel.app`). Leave the optional ones empty.

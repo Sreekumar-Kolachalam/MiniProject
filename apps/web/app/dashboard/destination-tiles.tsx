@@ -5,7 +5,7 @@ import { NAV_ITEMS } from "@/components/nav/nav-items";
 /** The four main places as big tiles on the dashboard (change request #4). 2×2 on phones. */
 export function DestinationTiles() {
   return (
-    <nav aria-label="Go to" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <nav aria-label="Go to" className="grid grid-cols-2 gap-3 lg:grid-cols-5 [&>*:last-child]:col-span-2 lg:[&>*:last-child]:col-span-1">
       {NAV_ITEMS.map(({ href, label, hint, icon: Icon }) => (
         <Link
           key={href}

@@ -62,6 +62,14 @@ What protects student data, and how each part is tested. Decisions: 0010 (deleti
 - Never put the service-role key in the web app or any `NEXT_PUBLIC_` variable.
 - Never add a table with personal data without RLS and a two-user test.
 
+## 9. Check-ins, quick checks and tutor chats (decision 0017)
+- `task_checkins`, `topic_checks`, `tutor_chats`, `tutor_messages`: owner-only RLS; a check-in can
+  only point at the student's own task (trigger). Two-user test: `supabase/tests/adaptive.sql`.
+- Topic difficulty is shared only as the median time ratio from 3+ students (`topic_difficulty`).
+- The tutor sends subject, topic, question and chat text (redacted) and a teaching style, never
+  profile data or scores. Limits: 100 check-ins a day, 60 tutor messages an hour.
+- The built-in AI's key (`LLM_API_KEY`) is a server secret on Render, like the service-role key.
+
 ## 8. Students' own AI keys (decision 0016)
 - Sent once over HTTPS to the AI service, tested with one tiny request, then stored **encrypted in Supabase Vault**. Only service-role functions (`save_llm_key`, `get_llm_key`, `delete_llm_key`) touch them; students can't read keys (not even their own), the Vault, or where a key is stored. They see provider, model and the last 4 characters.
 - Keys only ever go to a fixed list of HTTPS provider hosts (no custom URLs, so no server-side request forgery). Never logged, never returned in responses or errors.

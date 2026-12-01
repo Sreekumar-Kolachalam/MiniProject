@@ -60,10 +60,12 @@ do $$ begin
   raise exception 'FAIL: student read the vault';
 exception when insufficient_privilege then raise notice 'ok: students cannot read the vault';
 end; $$;
+-- (Since #15 a student may create their OWN row for standard / built-in AI; adaptive.sql tests
+-- that. Creating one for someone else, or one that claims a key, is still refused.)
 do $$ begin
-  insert into public.llm_settings (user_id, mode) values ('aaaaaaaa-0000-0000-0000-00000000000a', 'standard');
-  raise exception 'FAIL: student inserted settings';
-exception when insufficient_privilege then raise notice 'ok: students cannot create settings rows directly';
+  insert into public.llm_settings (user_id, mode) values ('bbbbbbbb-0000-0000-0000-00000000000b', 'standard');
+  raise exception 'FAIL: student inserted settings for someone else';
+exception when insufficient_privilege then raise notice 'ok: students cannot create settings rows for others';
 end; $$;
 update public.llm_settings set mode = 'standard', updated_at = now();
 select ok_t.check_eq((select mode from public.llm_settings), 'standard', 'a student can switch back to standard');

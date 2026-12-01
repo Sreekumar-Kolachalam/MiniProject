@@ -35,11 +35,34 @@ describe("PlanView", () => {
     render(<PlanView tasks={tasks} today={TODAY} planId="p" notes={[]} setDone={setDone} />);
     const box = screen.getByText(/Study: Topic b/).closest("label")!.querySelector("input") as HTMLInputElement;
     fireEvent.click(box);
+    fireEvent.click(screen.getByRole("button", { name: "Just tick it" })); // skip the check-in (#13)
     await waitFor(() => expect(setDone).toHaveBeenCalledWith("b", true));
     expect(box.checked).toBe(true);
     fireEvent.click(box);
     await waitFor(() => expect(box.checked).toBe(true));
     expect(screen.getByText(/Couldn't save that/)).toBeTruthy();
+  });
+
+  it("ticking a task asks how it went, saves the check-in and updates the plan (#13)", async () => {
+    const checkin = vi.fn().mockResolvedValue({ pace: 1.5, pace_note: "you usually need 1.5x the planned time", replanned: true, message: "It took longer than planned, so similar topics now get more time." });
+    const setDone = vi.fn();
+    render(<PlanView tasks={tasks} today={TODAY} planId="p" notes={[]} checkin={checkin} setDone={setDone} />);
+    fireEvent.click(screen.getByText(/Study: Topic b/).closest("label")!.querySelector("input")!);
+    expect(screen.getByText(/How long did it take/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Longer" }));
+    fireEvent.click(screen.getByRole("button", { name: "2 · Shaky" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save & update my plan" }));
+    await waitFor(() => expect(checkin).toHaveBeenCalledWith("b", { actualMinutes: 90, understanding: 2 }));
+    expect(await screen.findByText(/similar topics now get more time/)).toBeTruthy();
+    expect(setDone).not.toHaveBeenCalled();
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("past-paper tasks ask only for the time", () => {
+    render(<PlanView tasks={tasks} today={TODAY} planId="p" notes={[]} />);
+    fireEvent.click(screen.getByText(/Past papers: BCS501/).closest("label")!.querySelector("input")!);
+    expect(screen.getByText(/How long did it take/)).toBeTruthy();
+    expect(screen.queryByText(/How well do you understand/)).toBeNull();
   });
 
   it("offers to replan missed tasks", async () => {

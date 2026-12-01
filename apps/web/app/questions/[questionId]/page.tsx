@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { AskAi } from "@/components/ai/ask-ai";
+import { ExplainQuestion } from "@/components/tutor/explain-question";
 import { AnswerGuide } from "@/components/guide/answer-guide";
 import { loadAiPrefs } from "@/lib/ai-features-server";
 import { guideFor } from "@/lib/answer-guide";
@@ -84,16 +85,17 @@ async function Question({ params }: { params: Promise<{ questionId: string }> })
         <h1 className="text-xl font-semibold">{q.text}</h1>
       </div>
       <AnswerGuide question={q.text} marks={q.marks} />
-      {ai.ai_features && (
-        <>
-          <AskAi
-            label="Write an example answer"
-            feature={{ kind: "example-answer", body: { question_id: q.id, guide: guide.steps.join("; ") } }}
-          />
-          {q.topic_id && topic && (
-            <AskAi label={`Explain “${topic.name}” simply`} feature={{ kind: "topic", body: { topic_id: q.topic_id } }} />
-          )}
-        </>
+      {ai.ai_features && q.topic_id && topic && <ExplainQuestion questionId={q.id} />}
+      {ai.ai_features && !q.topic_id && (
+        <AskAi
+          label="Write an example answer"
+          feature={{ kind: "example-answer", body: { question_id: q.id, guide: guide.steps.join("; ") } }}
+        />
+      )}
+      {!ai.ai_features && (
+        <p className="text-xs text-muted-foreground">
+          Want an exam answer and an explanation at your level? Choose an AI in <Link href="/settings" className="underline">Settings</Link>.
+        </p>
       )}
       <ExampleAnswers questionId={q.id} initial={list} canAdd={canAdd} />
     </>

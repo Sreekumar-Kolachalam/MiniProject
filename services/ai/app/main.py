@@ -15,6 +15,7 @@ from .announcements import router as announcements_router
 from .assistant.router import router as assistant_router
 from .auth import CurrentUser, current_user, get_supabase
 from .config import get_settings
+from .learner.router import router as learner_router
 from .llm.router import router as llm_router
 from .notes import router as notes_router
 from .papers import router as papers_router
@@ -23,6 +24,7 @@ from .search import router as search_router
 from .subjects import router as subjects_router
 from .supabase import Supabase
 from .telegram import router as telegram_router
+from .tutor.router import router as tutor_router
 
 SERVICE_NAME = "studypilot-ai"
 VERSION = "0.1.0"
@@ -56,6 +58,8 @@ def create_app(allowed_origins: list[str]) -> FastAPI:
     app.include_router(ai_router)
     app.include_router(assistant_router)
     app.include_router(llm_router)
+    app.include_router(learner_router)
+    app.include_router(tutor_router)
     return app
 
 

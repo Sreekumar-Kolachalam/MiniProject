@@ -1,4 +1,4 @@
-import { BookOpen, CalendarDays, TrendingDown, TrendingUp } from "lucide-react";
+import { BookOpen, CalendarDays, MessageCircle, Settings2, TrendingDown, TrendingUp } from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
@@ -6,10 +6,13 @@ import { Suspense } from "react";
 
 import { AskAi } from "@/components/ai/ask-ai";
 import { unitTagClass } from "@/components/analysis/repeated-questions";
+import { CheckYourself } from "@/components/learner/check-yourself";
+import { ExplainQuestion } from "@/components/tutor/explain-question";
 import { guideFor } from "@/lib/answer-guide";
 import { getAnalysis } from "@/lib/ai";
 import { loadAiPrefs } from "@/lib/ai-features-server";
 import type { Analysis } from "@/lib/analysis";
+import { difficultyLine, getProfile, paceLine, percent, type LearnerProfile } from "@/lib/learner";
 import { KIND_LABEL, minutesLabel } from "@/lib/plan";
 import { likelyQuestions, shortDay, type PastQuestion } from "@/lib/study";
 import { loadStudy } from "@/lib/study-server";
@@ -52,12 +55,12 @@ async function Topic({ params }: { params: Promise<{ subjectId: string; topicId:
   if (!topic || !unit || unit.subject_id !== subjectId) notFound();
   const subject = Array.isArray(unit.subject) ? unit.subject[0] : unit.subject;
 
-  let analysis: Analysis | null = null;
-  try {
-    analysis = await getAnalysis(session.session?.access_token ?? "", subjectId);
-  } catch {
-    analysis = null; // still show questions and the plan
-  }
+  const token = session.session?.access_token ?? "";
+  const [analysis, learner] = await Promise.all([
+    getAnalysis(token, subjectId).catch((): Analysis | null => null), // still show questions and the plan
+    getProfile(token, subjectId).catch((): LearnerProfile | null => null),
+  ]);
+  const progress = learner?.topics.find((t) => t.topic_id === topicId) ?? null;
   const stats = analysis?.topics.find((t) => t.topic_id === topicId);
   const papers = analysis?.basis.papers ?? 0;
   const questions: PastQuestion[] = ((qs ?? []) as QuestionRow[]).map((q) => {
@@ -87,10 +90,23 @@ async function Topic({ params }: { params: Promise<{ subjectId: string; topicId:
         />
       </section>
 
+      <YourProgress
+        mastery={progress?.mastery ?? null}
+        level={progress?.level_label ?? null}
+        sessions={progress?.sessions ?? 0}
+        lines={[learner ? paceLine(learner.pace) : null, difficultyLine(learner?.difficulty[topicId])]}
+      />
+
       <section aria-labelledby="q-title" className="flex flex-col gap-3">
         <div>
           <h2 id="q-title" className="text-lg font-semibold">Questions asked on this topic</h2>
           <p className="text-sm text-muted-foreground">From previous papers, most likely first. Practise these.</p>
+          {!ai.ai_features && likely.length > 0 && (
+            <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Settings2 className="size-3.5" aria-hidden />
+              Want an exam answer and an explanation for each question? Choose an AI in <Link href="/settings" className="underline">Settings</Link>.
+            </p>
+          )}
         </div>
         {likely.length === 0 ? (
           <p className="rounded-xl border border-dashed p-6 text-sm text-muted-foreground">
@@ -114,11 +130,17 @@ async function Topic({ params }: { params: Promise<{ subjectId: string; topicId:
                     </li>
                   ))}
                 </ol>
+                {ai.ai_features && <ExplainQuestion questionId={q.id} />}
               </li>
             ))}
           </ol>
         )}
       </section>
+
+      <CheckYourself
+        topicId={topicId}
+        questions={likely.slice(0, 3).map(({ question: q }) => ({ id: q.id, text: q.text, marks: q.marks }))}
+      />
 
       <section aria-labelledby="when-title" className="flex flex-col gap-2">
         <h2 id="when-title" className="text-lg font-semibold">When it&apos;s in your plan</h2>
@@ -140,9 +162,37 @@ async function Topic({ params }: { params: Promise<{ subjectId: string; topicId:
         <Link href={`/subjects/${subjectId}/notes?topic=${topicId}`} className="inline-flex w-fit items-center gap-2 rounded-lg border px-3 py-2 text-sm hover:bg-muted">
           <BookOpen className="size-4" aria-hidden /> Notes on this topic
         </Link>
+        <Link href={`/tutor?subject=${subjectId}&topic=${topicId}`} className="inline-flex w-fit items-center gap-2 rounded-lg border px-3 py-2 text-sm hover:bg-muted">
+          <MessageCircle className="size-4" aria-hidden /> Ask the AI tutor about this topic
+        </Link>
         {ai.ai_features && <AskAi label={`Explain “${topic.name}” simply`} feature={{ kind: "topic", body: { topic_id: topicId } }} />}
       </section>
     </>
+  );
+}
+
+/** How well the student knows this topic, from their check-ins and quick checks (#13). */
+function YourProgress({ mastery, level, sessions, lines }: { mastery: number | null; level: string | null; sessions: number; lines: (string | null)[] }) {
+  const notes = lines.filter((l): l is string => Boolean(l));
+  return (
+    <section aria-labelledby="progress-title" className="flex flex-col gap-2 rounded-xl border bg-card p-4">
+      <h2 id="progress-title" className="text-sm font-medium text-muted-foreground">Your progress on this topic</h2>
+      {mastery === null ? (
+        <p className="text-sm">Not known yet. Tick its study sessions and say how it went, or use “Check yourself” below.</p>
+      ) : (
+        <>
+          <div className="flex items-baseline gap-3">
+            <p className="text-2xl font-semibold">{percent(mastery)}</p>
+            <p className="text-sm font-medium">{level}</p>
+            {sessions > 0 && <p className="text-xs text-muted-foreground">{sessions} session{sessions === 1 ? "" : "s"} checked in</p>}
+          </div>
+          <div className="h-2 w-full overflow-hidden rounded-full bg-muted" aria-hidden>
+            <div className="h-full rounded-full bg-foreground" style={{ width: percent(mastery) }} />
+          </div>
+        </>
+      )}
+      {notes.map((n) => <p key={n} className="text-xs text-muted-foreground">{n}</p>)}
+    </section>
   );
 }
 

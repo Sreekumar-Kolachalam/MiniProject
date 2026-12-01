@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { isProtectedPath, safeNextPath } from "./routes";
 
 describe("isProtectedPath", () => {
-  it.each(["/dashboard", "/dashboard/x", "/onboarding", "/subjects/abc/upload", "/admin/review", "/assistant"])(
+  it.each(["/dashboard", "/dashboard/x", "/onboarding", "/subjects/abc/upload", "/admin/review", "/assistant", "/tutor", "/tutor/x"])(
     "protects %s",
     (p) => {
       expect(isProtectedPath(p)).toBe(true);

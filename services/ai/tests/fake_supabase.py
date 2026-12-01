@@ -70,7 +70,12 @@ class FakeSupabase:
             return httpx.Response(200, content=self.objects[key])
 
         if (
-            path in ("/rest/v1/rpc/search_content", "/rest/v1/rpc/kb_search")
+            path
+            in (
+                "/rest/v1/rpc/search_content",
+                "/rest/v1/rpc/kb_search",
+                "/rest/v1/rpc/topic_difficulty",
+            )
             and token == GOOD_TOKEN
         ):
             name = path.removeprefix("/rest/v1/rpc/")

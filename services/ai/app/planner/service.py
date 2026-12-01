@@ -1,10 +1,11 @@
 """Build and save study plans for one student (as that student, so RLS applies)."""
 
-from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 from ..analysis.student import analysis_for_student
+from ..learner.model import LearnerProfile
+from ..learner.service import TaskHistory, load_difficulty, load_profile, task_history
 from ..supabase import Supabase
 from .core import Plan, SubjectInput, TopicStats, make_plan
 
@@ -23,6 +24,10 @@ def subject_input(
     analysis: dict[str, Any],
     confidence: dict[str, int],
     studied: dict[str, int],
+    *,
+    profile: LearnerProfile | None = None,
+    difficulty: dict[str, float] | None = None,
+    history: TaskHistory | None = None,
 ) -> SubjectInput:
     last_n = min(LAST_N, analysis.get("basis", {}).get("papers", 0))
     topics = [
@@ -47,6 +52,17 @@ def subject_input(
         syllabus_only=analysis.get("pool", {}).get("level") == "syllabus"
         or not analysis.get("basis", {}).get("papers"),
         studied_minutes=studied,
+        pace=profile.pace if profile else 1.0,
+        difficulty=difficulty or {},
+        # Mastery only where the student checked in (else the planner uses their confidence).
+        mastery={
+            t: p.mastery
+            for t, p in (profile.topics if profile else {}).items()
+            if p.mastery is not None and (p.understanding or p.check)
+        },
+        understanding=profile.understanding() if profile else {},
+        studied_on=history.studied_on if history else {},
+        revised=history.revised if history else set(),
     )
 
 
@@ -63,13 +79,14 @@ async def _syllabus_topics(supabase: Supabase, subject_id: str) -> list[dict[str
 
 
 async def gather_inputs(
-    supabase: Supabase, token: str, user_id: str, studied: dict[str, dict[str, int]]
+    supabase: Supabase, token: str, user_id: str, history: dict[str, TaskHistory]
 ) -> list[SubjectInput]:
     exams = await supabase.select_as_user(
         token, "exams", {"select": "subject_id,exam_date,subject:subjects(code)"}
     )
     rows = await supabase.select_as_user(token, "topic_confidence", {"select": "topic_id,score"})
     confidence = {r["topic_id"]: r["score"] for r in rows}
+    profile = await load_profile(supabase, token, confidence)
     inputs = []
     for exam in exams:
         sid = exam["subject_id"]
@@ -83,7 +100,10 @@ async def gather_inputs(
                 date.fromisoformat(exam["exam_date"]),
                 analysis,
                 confidence,
-                studied.get(sid, {}),
+                history[sid].studied_minutes if sid in history else {},
+                profile=profile,
+                difficulty=await load_difficulty(supabase, token, sid),
+                history=history.get(sid),
             )
         )
     return inputs
@@ -159,13 +179,11 @@ async def replan(
         {"plan_id": f"in.({ids})", "select": "plan_id,date,topic_id,minutes,kind,done"},
     )
     subject_of = {pid: sid for sid, pid in plan_ids.items()}
-    studied: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
-    used_today = 0
-    for t in tasks:
-        if t["done"] and t["kind"] == "study" and t["topic_id"]:
-            studied[subject_of[t["plan_id"]]][t["topic_id"]] += t["minutes"]
-        if t["done"] and t["date"] == today.isoformat():
-            used_today += t["minutes"]
+    history = {
+        sid: task_history([t for t in tasks if t["plan_id"] == pid])
+        for sid, pid in plan_ids.items()
+    }
+    used_today = sum(t["minutes"] for t in tasks if t["done"] and t["date"] == today.isoformat())
 
     await supabase.delete_as_user(
         token,
@@ -176,9 +194,7 @@ async def replan(
     by_weekday = {int(k): v for k, v in (basis.get("hours_by_weekday") or {}).items()} or None
     subjects = [
         s
-        for s in await gather_inputs(
-            supabase, token, user_id, {k: dict(v) for k, v in studied.items()}
-        )
+        for s in await gather_inputs(supabase, token, user_id, history)
         if s.subject_id in plan_ids
     ]
     plan = make_plan(subjects, today, basis["hours_per_day"], by_weekday, {today: used_today})

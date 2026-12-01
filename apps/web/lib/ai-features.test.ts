@@ -43,3 +43,17 @@ describe("own AI key helpers (change request #11)", () => {
     expect(del.mock.calls[0][1].method).toBe("DELETE");
   });
 });
+
+describe("AI choice (#15)", () => {
+  it("the old 'AI features' switch counts as built-in AI only until a choice is saved", async () => {
+    const { aiChosen, effectiveLlm, LLM_DEFAULT } = await import("./ai-features");
+    const on = { ai_features: true, never_send_content: false };
+    const off = { ai_features: false, never_send_content: false };
+    expect(aiChosen(null, on)).toBe(true);
+    expect(aiChosen(null, off)).toBe(false);
+    expect(aiChosen({ ...LLM_DEFAULT, mode: "standard" }, on)).toBe(false);
+    expect(aiChosen({ ...LLM_DEFAULT, mode: "builtin" }, off)).toBe(true);
+    expect(effectiveLlm(null, on).mode).toBe("builtin");
+    expect(effectiveLlm(null, off).mode).toBe("standard");
+  });
+});

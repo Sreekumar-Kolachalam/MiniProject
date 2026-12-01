@@ -34,19 +34,36 @@ const defaultActions: ModeActions = {
   async setMode(mode) {
     const supabase = createClient();
     const { data } = await supabase.auth.getUser();
-    const { error } = await supabase
-      .from("llm_settings")
-      .update({ mode, updated_at: new Date().toISOString() })
-      .eq("user_id", data.user?.id ?? "");
-    return !error;
+    const userId = data.user?.id ?? "";
+    const updated_at = new Date().toISOString();
+    const { data: rows, error } = await supabase.from("llm_settings").update({ mode, updated_at }).eq("user_id", userId).select("user_id");
+    if (error) return false;
+    if (rows.length) return true;
+    // First choice ever (standard or built-in): create the row. "Own key" rows are made by saving a key.
+    const { error: insertError } = await supabase.from("llm_settings").insert({ user_id: userId, mode, updated_at });
+    return !insertError;
   },
 };
 
+const SWITCHED: Record<LlmMode, string> = {
+  standard: "Switched to standard (no AI).",
+  builtin: "Using StudyPilot's built-in AI.",
+  own_key: "Using your own AI again.",
+};
+
 /**
- * "Standard (no AI)" or "AI with my own key" (change request #11, decision 0016).
- * The key is sent once to our AI service, tested, stored encrypted, and never shown again.
+ * "Standard (no AI)", "StudyPilot AI (built-in)" (#15) or "AI with my own key" (#11, decisions 0016-0017).
+ * A key is sent once to our AI service, tested, stored encrypted, and never shown again.
  */
-export function AiModeSettings({ initial, actions = defaultActions }: { initial: LlmSettings; actions?: ModeActions }) {
+export function AiModeSettings({
+  initial,
+  builtinReady = true,
+  actions = defaultActions,
+}: {
+  initial: LlmSettings;
+  builtinReady?: boolean;
+  actions?: ModeActions;
+}) {
   const [settings, setSettings] = useState(initial);
   const [choice, setChoice] = useState<LlmMode>(initial.mode);
   const [provider, setProvider] = useState(initial.provider ?? "gemini");
@@ -60,10 +77,11 @@ export function AiModeSettings({ initial, actions = defaultActions }: { initial:
   async function pick(mode: LlmMode) {
     setChoice(mode);
     setMessage(null);
-    if (!settings.key_hint) return; // nothing saved yet: choosing "own key" just opens the form
+    if (mode === "own_key" && !settings.key_hint) return; // no key yet: choosing "own key" just opens the form
     if (await actions.setMode(mode)) {
       setSettings({ ...settings, mode });
-      setMessage({ ok: true, text: mode === "standard" ? "Switched to standard. Your key stays saved." : "Using your own AI again." });
+      const keyNote = mode !== "own_key" && settings.key_hint ? " Your key stays saved." : "";
+      setMessage({ ok: true, text: SWITCHED[mode] + keyNote });
     } else {
       setMessage({ ok: false, text: "Couldn't switch. Try again." });
     }
@@ -112,9 +130,16 @@ export function AiModeSettings({ initial, actions = defaultActions }: { initial:
   return (
     <section aria-labelledby="ai-mode-title" className="flex flex-col gap-3 rounded-lg border p-4">
       <h2 id="ai-mode-title" className="font-semibold">Which AI should StudyPilot use?</h2>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid gap-2">
         {option("standard", "Standard (no AI)", "Plans, analysis, search and answers come from rules and your college's documents. Free and the same every time.")}
-        {option("own_key", "AI with my own key", "Paste a key from an AI provider. AI then writes answers and explanations; marks and plans stay calculated.")}
+        {option(
+          "builtin",
+          "StudyPilot AI (built-in)",
+          builtinReady
+            ? "Free, no key needed. Explains topics, answers questions and runs the AI tutor, up to 20 times a day."
+            : "Free, no key needed. Not switched on by your college yet: choose it now and it works as soon as it is.",
+        )}
+        {option("own_key", "AI with my own key", "Paste a key from an AI provider. No daily limit from us; you pay the provider. Marks and plans stay calculated.")}
       </div>
 
       {choice === "own_key" && (

@@ -68,4 +68,22 @@ describe("AiModeSettings (change request #11)", () => {
     expect(a.save).not.toHaveBeenCalled();
     expect(screen.getByRole("alert").textContent).toBe("Paste your full API key.");
   });
+
+  it("built-in AI can be chosen without a key (#15)", async () => {
+    const a = actions();
+    render(<AiModeSettings initial={LLM_DEFAULT} actions={a} />);
+    fireEvent.click(screen.getByLabelText(/StudyPilot AI \(built-in\)/));
+    await waitFor(() => expect(a.setMode).toHaveBeenCalledWith("builtin"));
+    expect(await screen.findByText("Using StudyPilot's built-in AI.")).toBeTruthy();
+    expect(screen.queryByLabelText("API key")).toBeNull();
+  });
+
+  it("says when the built-in AI isn't switched on yet, and keeps a saved key when switching to it", async () => {
+    const a = actions();
+    const saved = { mode: "own_key" as const, provider: "groq", model: "llama-3.3-70b-versatile", key_hint: "4321" };
+    render(<AiModeSettings initial={saved} builtinReady={false} actions={a} />);
+    expect(screen.getByText(/Not switched on by your college yet/)).toBeTruthy();
+    fireEvent.click(screen.getByLabelText(/StudyPilot AI \(built-in\)/));
+    expect(await screen.findByText(/Your key stays saved/)).toBeTruthy();
+  });
 });

@@ -39,12 +39,11 @@ export function AiSettings({ initial, save = defaultSave }: { initial: AiPrefs; 
 
   return (
     <section aria-labelledby="ai-title" className="flex flex-col gap-3 rounded-lg border p-4">
-      <h2 id="ai-title" className="font-semibold">AI features and privacy</h2>
+      <h2 id="ai-title" className="font-semibold">AI privacy</h2>
       <p className="text-sm text-muted-foreground">
-        Optional. Everything in StudyPilot works without AI. Your name, email and USN are never sent.
+        Everything in StudyPilot works without AI. Your name, email and USN are never sent to any AI.
       </p>
-      {box("ai_features", "Turn on AI features", "Uses the app's own AI, when the college has set one up (up to 20 a day). Not needed if you use your own key above.")}
-      {box("never_send_content", "Never send my content to AI", "Applies to the app's AI and your own key: your plan and uploaded papers are never sent. Syllabus and shared questions still can be.")}
+      {box("never_send_content", "Never send my content to AI", "Applies to the built-in AI and your own key: your plan and uploaded papers are never sent. Syllabus and shared questions still can be.")}
       <div className="flex items-center gap-3">
         <Button type="button" onClick={async () => setStatus((await save(prefs)) ? "Saved." : "Couldn't save. Try again.")}>
           Save AI settings

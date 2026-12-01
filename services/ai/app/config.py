@@ -23,8 +23,10 @@ class Settings(BaseModel):
     resend_from: str = ""
     telegram_bot_token: str = ""
     telegram_webhook_secret: str = ""
-    llm_provider: str = "off"  # off | ollama | anthropic (decision 0014)
+    # off | ollama | anthropic | any provider id in app/llm/providers.py (decisions 0014, 0017)
+    llm_provider: str = "off"
     llm_model: str = ""
+    llm_api_key: str = ""  # the built-in AI's key (server only), e.g. a free Groq or Gemini key
     ollama_url: str = "http://127.0.0.1:11434"
     anthropic_api_key: str = ""
 
@@ -62,6 +64,7 @@ def load_settings(environ: dict[str, str], env_file_text: str = "") -> Settings:
         telegram_webhook_secret=merged.get("TELEGRAM_WEBHOOK_SECRET", ""),
         llm_provider=merged.get("LLM_PROVIDER", "off").strip().lower() or "off",
         llm_model=merged.get("LLM_MODEL", ""),
+        llm_api_key=merged.get("LLM_API_KEY", ""),
         ollama_url=merged.get("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/"),
         anthropic_api_key=merged.get("ANTHROPIC_API_KEY", ""),
     )

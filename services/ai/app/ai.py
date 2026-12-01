@@ -39,7 +39,8 @@ class AiAnswer(BaseModel):
 
 
 class AiStatus(BaseModel):
-    server: bool  # the server has a provider configured
+    server: bool  # the server has a provider configured (the built-in AI is ready)
+    mode: str = "standard"  # the student's choice: standard | builtin | own_key
     own_key: bool  # the student uses their own key
     switched_on: bool  # the admins' kill switch
     ai_features: bool  # the student's setting
@@ -79,15 +80,36 @@ async def own_provider(supabase: Supabase, user: CurrentUser) -> Provider | None
         raise AiUnavailable(exc.reason) from exc
 
 
+async def llm_mode(supabase: Supabase, user: CurrentUser) -> str | None:
+    """standard | builtin | own_key (decision 0017), or None if the student never chose."""
+    rows = await supabase.select_as_user(
+        user.access_token, "llm_settings", {"user_id": f"eq.{user.id}", "select": "mode"}
+    )
+    return str(rows[0]["mode"]) if rows else None
+
+
+BUILTIN_NOT_READY = (
+    "StudyPilot's built-in AI is not set up on this server yet. "
+    "You can use your own key in Settings."
+)
+
+
 async def choose_provider(
     supabase: Supabase, user: CurrentUser, server: Provider | None, own_content: bool
 ) -> Provider | None:
-    """Which AI answers this student: their own key if they chose it, else the server's (if they
-    opted in). Raises AiUnavailable with a reason the UI shows."""
-    own = await own_provider(supabase, user)
+    """Which AI answers this student (decision 0017): their own key, else StudyPilot's built-in
+    AI if they chose it (or had switched on AI features before). Raises AiUnavailable with a
+    reason the UI shows."""
+    own = await own_provider(supabase, user)  # only returns a key in own_key mode
     prefs = await prefs_of(supabase, user)
-    if own is None and not prefs["ai_features"]:
-        raise AiUnavailable("Turn on AI features in Settings to use this")
+    if own is None:
+        mode = await llm_mode(supabase, user)
+        # Before #15, "AI features" switched the server AI on; it counts until a choice is made.
+        builtin = mode == "builtin" or (mode is None and prefs["ai_features"])
+        if not builtin:
+            raise AiUnavailable("Choose an AI in Settings to use this")
+        if server is None:
+            raise AiUnavailable(BUILTIN_NOT_READY)
     if own_content and prefs["never_send_content"]:
         raise AiUnavailable("You chose never to send your own content to AI")
     return own or server
@@ -106,6 +128,7 @@ async def status(user: UserDep, supabase: SupabaseDep, provider: ProviderDep) ->
         own = True  # a key is saved, even if it can't be used right now
     return AiStatus(
         server=provider is not None,
+        mode=await llm_mode(supabase, user) or ("builtin" if prefs["ai_features"] else "standard"),
         own_key=own,
         switched_on=await ai_switched_on(supabase),
         ai_features=prefs["ai_features"],
