@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { blocks, explainQuestion } from "./tutor";
+import { blocks, explainQuestion, spans } from "./tutor";
 
 vi.stubEnv("NEXT_PUBLIC_AI_SERVICE_URL", "http://ai.test");
 
@@ -14,6 +14,21 @@ describe("tutor helpers (#14)", () => {
       { kind: "check", text: "what does it estimate?" },
     ]);
     expect(blocks("**Check:** why?")).toEqual([{ kind: "check", text: "why?" }]);
+  });
+
+  it("turns '- ' lines into bullet items and finds **bold**, *italic* and `code`", () => {
+    expect(blocks("- **Step 1 – Assess**: measure\n- Step 2")).toEqual([
+      { kind: "item", text: "**Step 1 – Assess**: measure" },
+      { kind: "item", text: "Step 2" },
+    ]);
+    expect(spans("**Process** – the steps. *Example*: `Plan → Code`, 2 * 3 = 6")).toEqual([
+      { kind: "bold", text: "Process" },
+      { kind: "plain", text: " – the steps. " },
+      { kind: "italic", text: "Example" },
+      { kind: "plain", text: ": " },
+      { kind: "code", text: "Plan → Code" },
+      { kind: "plain", text: ", 2 * 3 = 6" },
+    ]);
   });
 
   it("asks the AI service to explain a question", async () => {

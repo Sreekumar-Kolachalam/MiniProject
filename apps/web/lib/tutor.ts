@@ -26,8 +26,12 @@ export function sendTutorMessage(token: string, body: TutorMessageBody, fetchImp
 
 export type ChatMessage = { role: "student" | "tutor"; content: string };
 
-/** Tutor text as blocks: "## Heading" lines become headings, "Check: ..." becomes a check question. */
-export type Block = { kind: "heading" | "check" | "text"; text: string };
+/** Tutor text as blocks: headings, paragraphs, bullet items and the "Check:" question. */
+export type Block = { kind: "heading" | "check" | "text" | "item"; text: string };
+
+const HEADING = /^#{1,4}\s+(.*)$/;
+const CHECK = /^\**check:\**\s*(.*)$/i;
+const BULLET = /^[-*•]\s+(.*)$/;
 
 export function blocks(text: string): Block[] {
   const out: Block[] = [];
@@ -36,23 +40,46 @@ export function blocks(text: string): Block[] {
     if (para.length) out.push({ kind: "text", text: para.join("\n").trim() });
     para = [];
   };
-  for (const line of text.split("\n")) {
-    const heading = /^#{1,4}\s+(.*)$/.exec(line.trim());
-    const check = /^\**check:\**\s*(.*)$/i.exec(line.trim());
+  for (const raw of text.split("\n")) {
+    const line = raw.trim();
+    const heading = HEADING.exec(line);
+    const check = CHECK.exec(line);
+    const bullet = BULLET.exec(line);
     if (heading) {
       flush();
-      out.push({ kind: "heading", text: heading[1] });
+      out.push({ kind: "heading", text: heading[1].replace(/\*\*/g, "") });
     } else if (check && check[1]) {
       flush();
       out.push({ kind: "check", text: check[1] });
-    } else if (!line.trim()) {
+    } else if (bullet) {
+      flush();
+      out.push({ kind: "item", text: bullet[1] });
+    } else if (!line) {
       flush();
     } else {
-      para.push(line);
+      para.push(raw);
     }
   }
   flush();
   return out.filter((b) => b.text);
+}
+
+/** Inline **bold**, *italic* and `code` as pieces (rendered as React elements, never as HTML). */
+export type Span = { kind: "plain" | "bold" | "italic" | "code"; text: string };
+
+export function spans(text: string): Span[] {
+  const out: Span[] = [];
+  const pattern = /\*\*([^*]+)\*\*|`([^`]+)`|(?<![*\w])\*([^*\s][^*]*?)\*(?![*\w])/g;
+  let last = 0;
+  for (const m of text.matchAll(pattern)) {
+    if (m.index > last) out.push({ kind: "plain", text: text.slice(last, m.index) });
+    if (m[1] !== undefined) out.push({ kind: "bold", text: m[1] });
+    else if (m[2] !== undefined) out.push({ kind: "code", text: m[2] });
+    else out.push({ kind: "italic", text: m[3] });
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) out.push({ kind: "plain", text: text.slice(last) });
+  return out;
 }
 
 export const CHECK_RESULT: Record<number, string> = {

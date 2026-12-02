@@ -20,6 +20,16 @@ describe("ExplainQuestion (#14)", () => {
     expect(explain).toHaveBeenCalledWith("q1");
   });
 
+  it("shows the AI's bold text and bullet points formatted, not as ** marks", async () => {
+    const explain = vi.fn().mockResolvedValue(reply({ text: "**Process** means steps.\n- *Plan*\n- Code" }));
+    render(<ExplainQuestion questionId="q1" explain={explain} />);
+    fireEvent.click(screen.getByRole("button", { name: /Answer & explain with AI/ }));
+    expect((await screen.findByText("Process")).tagName).toBe("STRONG");
+    expect(screen.getByText("Plan").tagName).toBe("EM");
+    expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    expect(document.body.textContent).not.toContain("**");
+  });
+
   it("without AI it says why and links to the settings", async () => {
     render(<ExplainQuestion questionId="q1" explain={vi.fn().mockResolvedValue(reply({ available: false, text: null, reason: "Choose an AI in Settings to use this", chat_id: null }))} />);
     fireEvent.click(screen.getByRole("button", { name: /Answer & explain with AI/ }));
