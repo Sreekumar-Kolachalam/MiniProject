@@ -279,3 +279,18 @@ def test_never_send_my_content_still_applies_with_an_own_key(
         .json()
     )
     assert res["available"] is False and "own content" in res["reason"]
+
+
+def test_provider_error_details_for_the_log_never_contain_the_key() -> None:
+    from app.llm.providers import error_detail
+
+    key = "gsk_REALSECRET123456"
+    message = "The model `x` does not exist or you do not have access to it."
+    body = {"error": {"message": f"{message} key {key} sk-abc123xyz", "code": "model_not_found"}}
+    detail = error_detail(httpx.Response(404, json=body), key)
+    assert "does not exist or you do not have access" in detail
+    assert "REALSECRET" not in detail and "sk-abc123xyz" not in detail
+    assert (
+        error_detail(httpx.Response(502, text="<html>Bad gateway</html>"), key)
+        == "<html>Bad gateway</html>"
+    )

@@ -84,8 +84,8 @@ async def complete(
     except ProviderError as exc:
         if not own_key:  # the built-in AI: the admin needs the reason (never contains the key)
             log.warning(
-                "Built-in AI failed: provider=%s model=%s status=%s reason=%s",
-                provider.name, provider.model, exc.status, exc.reason,
+                "Built-in AI failed: provider=%s model=%s status=%s reason=%s detail=%s",
+                provider.name, provider.model, exc.status, exc.reason, exc.detail or "-",
             )  # fmt: skip
         # With their own key the student needs to know why (e.g. key rejected, no credit).
         raise AiUnavailable(

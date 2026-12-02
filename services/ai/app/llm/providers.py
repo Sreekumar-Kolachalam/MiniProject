@@ -8,6 +8,7 @@
   server can never be pointed at internal addresses. Keys are never logged or put in errors.
 """
 
+import re
 from dataclasses import dataclass
 from typing import Any, Literal, Protocol
 
@@ -27,10 +28,13 @@ CLAUDE_FALLBACK_MODELS = frozenset(
 class ProviderError(Exception):
     """The model could not answer. `reason` is safe to show the student (never contains the key)."""
 
-    def __init__(self, reason: str, status: int | None = None) -> None:
+    def __init__(self, reason: str, status: int | None = None, detail: str = "") -> None:
         super().__init__(reason)
         self.reason = reason
         self.status = status  # the provider's HTTP status, for the server log
+        self.detail = (
+            detail  # the provider's own error text (key-like strings removed), for the log
+        )
 
 
 class Provider(Protocol):
@@ -87,6 +91,23 @@ PROVIDERS: dict[str, ProviderInfo] = {
         ),
     ]
 }
+
+
+KEY_LIKE = re.compile(r"\b(?:sk|gsk|AIza|xai|pk)[-_A-Za-z0-9*]{6,}")
+DETAIL_LENGTH = 300
+
+
+def error_detail(response: httpx.Response, api_key: str) -> str:
+    """The provider's error message for the server log, with the key and key-like text removed."""
+    try:
+        body = response.json()
+        error = body.get("error", body) if isinstance(body, dict) else body
+        text = str(error.get("message", error) if isinstance(error, dict) else error)
+    except ValueError:
+        text = response.text
+    if api_key:
+        text = text.replace(api_key, "[key]")
+    return KEY_LIKE.sub("[key]", " ".join(text.split()))[:DETAIL_LENGTH]
 
 
 def status_reason(status: int) -> str:
@@ -167,7 +188,11 @@ class OpenAICompatibleProvider:
         except httpx.HTTPError as exc:
             raise ProviderError(f"Couldn't reach {self._info.label}.") from exc
         if response.status_code != 200:
-            raise ProviderError(status_reason(response.status_code), response.status_code)
+            raise ProviderError(
+                status_reason(response.status_code),
+                response.status_code,
+                error_detail(response, self._key),
+            )
         try:
             content = response.json()["choices"][0]["message"]["content"]
         except (KeyError, IndexError, TypeError, ValueError) as exc:
