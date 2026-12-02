@@ -27,9 +27,10 @@ CLAUDE_FALLBACK_MODELS = frozenset(
 class ProviderError(Exception):
     """The model could not answer. `reason` is safe to show the student (never contains the key)."""
 
-    def __init__(self, reason: str) -> None:
+    def __init__(self, reason: str, status: int | None = None) -> None:
         super().__init__(reason)
         self.reason = reason
+        self.status = status  # the provider's HTTP status, for the server log
 
 
 class Provider(Protocol):
@@ -125,7 +126,7 @@ class OllamaProvider:
         except httpx.HTTPError as exc:
             raise ProviderError("The local AI model (Ollama) isn't running.") from exc
         if response.status_code != 200:
-            raise ProviderError(status_reason(response.status_code))
+            raise ProviderError(status_reason(response.status_code), response.status_code)
         return str(response.json().get("response", "")).strip()
 
 
@@ -166,7 +167,7 @@ class OpenAICompatibleProvider:
         except httpx.HTTPError as exc:
             raise ProviderError(f"Couldn't reach {self._info.label}.") from exc
         if response.status_code != 200:
-            raise ProviderError(status_reason(response.status_code))
+            raise ProviderError(status_reason(response.status_code), response.status_code)
         try:
             content = response.json()["choices"][0]["message"]["content"]
         except (KeyError, IndexError, TypeError, ValueError) as exc:

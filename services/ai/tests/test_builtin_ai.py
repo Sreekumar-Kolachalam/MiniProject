@@ -29,6 +29,41 @@ def test_the_built_in_key_is_read_from_the_environment() -> None:
     assert loaded.llm_provider == "groq" and loaded.llm_api_key == "gsk_server_key"
 
 
+def test_a_pasted_key_with_spaces_or_a_line_break_still_works() -> None:
+    loaded = load_settings(
+        {"SUPABASE_URL": "http://x", "SUPABASE_ANON_KEY": "a", "LLM_API_KEY": " gsk_abc\n123 \n"}
+    )
+    assert loaded.llm_api_key == "gsk_abc123"
+
+
+def test_built_in_ai_failures_are_logged_for_the_admin_without_the_key(caplog) -> None:
+    import asyncio
+
+    from app.llm.client import AiUnavailable, complete
+    from app.llm.providers import ProviderError
+
+    class Failing:
+        name, model, own_key = "groq", "llama-3.3-70b-versatile", False
+
+        async def generate(self, system: str, prompt: str, max_tokens: int) -> str:
+            raise ProviderError("The provider rejected this key. Check it was copied fully.", 401)
+
+    fake = FakeSupabase()
+    fake.table_rows = {"llm_cache": []}
+
+    async def run() -> None:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(fake)) as http:
+            from app.supabase import Supabase
+
+            supabase = Supabase(settings(supabase_service_role_key="service-key"), http)
+            with pytest.raises(AiUnavailable, match="not answering"):
+                await complete(supabase, Failing(), "Explain COCOMO", system="s", user_id=None)
+
+    asyncio.run(run())
+    assert "provider=groq" in caplog.text and "status=401" in caplog.text
+    assert "rejected this key" in caplog.text and "gsk_" not in caplog.text
+
+
 def test_any_listed_provider_can_be_the_built_in_ai() -> None:
     client = httpx.AsyncClient()
     provider = get_provider(settings(llm_provider="groq", llm_api_key="gsk_x"), client)

@@ -6,6 +6,7 @@ the UI can show; callers then keep their deterministic content.
 """
 
 import hashlib
+import logging
 from dataclasses import dataclass
 
 from ..privacy import redact
@@ -16,6 +17,7 @@ DAILY_LIMIT = 20  # with the server's model (we pay)
 OWN_KEY_DAILY_LIMIT = 200  # with a student's own key (they pay; a sanity cap against runaway use)
 DAY = "86400 seconds"
 DEFAULT_MAX_TOKENS = 800
+log = logging.getLogger("studypilot.ai")
 
 
 class AiUnavailable(Exception):
@@ -80,6 +82,11 @@ async def complete(
     try:
         text = await provider.generate(system, prompt, max_tokens)
     except ProviderError as exc:
+        if not own_key:  # the built-in AI: the admin needs the reason (never contains the key)
+            log.warning(
+                "Built-in AI failed: provider=%s model=%s status=%s reason=%s",
+                provider.name, provider.model, exc.status, exc.reason,
+            )  # fmt: skip
         # With their own key the student needs to know why (e.g. key rejected, no credit).
         raise AiUnavailable(
             exc.reason if own_key else "The AI model is not answering right now"
