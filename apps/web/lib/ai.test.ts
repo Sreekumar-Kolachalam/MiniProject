@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { AiServiceError, getMe } from "./ai";
+import { AiServiceError, getMe, readNotePages } from "./ai";
 
 const me = {
   id: "u1",
@@ -38,5 +38,15 @@ describe("getMe", () => {
 
   it("rejects a response that doesn't match the schema", async () => {
     await expect(getMe("tok", fakeFetch(200, { id: "u1" }))).rejects.toThrow();
+  });
+});
+
+describe("readNotePages (#22)", () => {
+  it("asks the AI service to read a chosen note", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(new Response(JSON.stringify({ status: "reading" }), { status: 202 }));
+    await expect(readNotePages("tok", "n1", fetchImpl)).resolves.toEqual({ status: "reading" });
+    const [url, init] = fetchImpl.mock.calls[0];
+    expect(String(url)).toMatch(/\/notes\/n1\/pages$/);
+    expect(init.method).toBe("POST");
   });
 });

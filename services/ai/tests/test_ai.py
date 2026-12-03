@@ -16,11 +16,13 @@ AUTH = {"Authorization": f"Bearer {GOOD_TOKEN}"}
 TOPIC = "11111111-1111-1111-1111-111111111111"
 QUESTION = "22222222-2222-2222-2222-222222222222"
 PLAN = "33333333-3333-3333-3333-333333333333"
+NOTE = "44444444-4444-4444-4444-444444444444"
 REQUESTS = [
     ("/ai/topic", {"topic_id": TOPIC}),
     ("/ai/example-answer", {"question_id": QUESTION, "guide": "Intro; 6 points; diagram"}),
     ("/ai/search-answer", {"q": "cocomo"}),
     ("/ai/plan-explanation", {"plan_id": PLAN}),
+    ("/ai/notes-answer", {"question_id": QUESTION, "note_id": NOTE}),
 ]
 
 
@@ -42,6 +44,8 @@ def fake() -> FakeSupabase:
                 "topic": {"name": "COCOMO II"},
             }
         ],
+        "note_pages_for_questions": [{"question_id": QUESTION, "page_no": 7, "score": 1.0}],
+        "note_pages": [{"page_no": 7, "text": "COCOMO II has three sub-models."}],
         "search_content": [
             {
                 "kind": "question",
@@ -139,3 +143,29 @@ def test_kill_switch_turns_features_off(make_client, fake) -> None:
 def test_ai_endpoints_need_a_login(make_client, fake) -> None:
     client = client_with(make_client, fake, FakeProvider())
     assert client.post("/ai/topic", json={"topic_id": TOPIC}).status_code == 401
+
+
+def test_notes_answer_uses_only_the_matching_pages(make_client, fake) -> None:
+    provider = FakeProvider(reply="Three sub-models [1].")
+    client = client_with(make_client, fake, provider)
+    body = {"question_id": QUESTION, "note_id": NOTE}
+    result = client.post("/ai/notes-answer", json=body, headers=AUTH).json()
+    assert result["sources"][0]["source"] == "page 7"
+    assert "[1] (page 7) : COCOMO II has three sub-models." in provider.prompts[0]
+
+
+def test_notes_answer_without_matching_pages_does_not_ask_the_model(make_client, fake) -> None:
+    fake.table_rows["note_pages_for_questions"] = []  # and the question has no topic
+    provider = FakeProvider()
+    client = client_with(make_client, fake, provider)
+    body = {"question_id": QUESTION, "note_id": NOTE}
+    result = client.post("/ai/notes-answer", json=body, headers=AUTH).json()
+    assert result["text"] == NOT_FOUND and provider.prompts == []
+
+
+def test_notes_answer_respects_never_send_my_content(make_client, fake) -> None:
+    fake.table_rows["ai_prefs"] = [{"ai_features": True, "never_send_content": True}]
+    client = client_with(make_client, fake, FakeProvider())
+    body = {"question_id": QUESTION, "note_id": NOTE}
+    result = client.post("/ai/notes-answer", json=body, headers=AUTH).json()
+    assert result["available"] is False and "own content" in result["reason"]

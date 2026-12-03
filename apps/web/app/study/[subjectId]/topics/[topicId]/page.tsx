@@ -7,6 +7,8 @@ import { Suspense } from "react";
 import { AskAi } from "@/components/ai/ask-ai";
 import { unitTagClass } from "@/components/analysis/repeated-questions";
 import { CheckYourself } from "@/components/learner/check-yourself";
+import { FixPages } from "@/components/study/fix-pages";
+import { OpenPages } from "@/components/study/open-pages";
 import { ExplainQuestion } from "@/components/tutor/explain-question";
 import { guideFor } from "@/lib/answer-guide";
 import { getAnalysis } from "@/lib/ai";
@@ -14,6 +16,8 @@ import { loadAiPrefs } from "@/lib/ai-features-server";
 import type { Analysis } from "@/lib/analysis";
 import { difficultyLine, getProfile, paceLine, percent, type LearnerProfile } from "@/lib/learner";
 import { KIND_LABEL, minutesLabel } from "@/lib/plan";
+import { answerPages, type PlanNote } from "@/lib/plan-notes";
+import { loadPlanNotes, type PlanNotesState } from "@/lib/plan-notes-server";
 import { likelyQuestions, shortDay, type PastQuestion } from "@/lib/study";
 import { loadStudy } from "@/lib/study-server";
 import { createClient } from "@/lib/supabase/server";
@@ -44,12 +48,13 @@ async function Topic({ params }: { params: Promise<{ subjectId: string; topicId:
   const userId = claims?.claims?.sub;
   if (!userId) redirect(`/login?next=/study/${subjectId}/topics/${topicId}`);
 
-  const [{ data: topic }, { data: qs }, { data: session }, study, ai] = await Promise.all([
+  const [{ data: topic }, { data: qs }, { data: session }, study, ai, notes] = await Promise.all([
     supabase.from("syllabus_topics").select("id, name, unit:syllabus_units(unit_no, title, subject_id, subject:subjects(code, name))").eq("id", topicId).maybeSingle(),
     supabase.from("questions").select("id, text, marks, paper:papers(year, exam_type)").eq("topic_id", topicId).limit(200),
     supabase.auth.getSession(),
     loadStudy(supabase, userId),
     loadAiPrefs(),
+    loadPlanNotes(supabase, userId, subjectId),
   ]);
   const unit = topic ? (Array.isArray(topic.unit) ? topic.unit[0] : topic.unit) : null;
   if (!topic || !unit || unit.subject_id !== subjectId) notFound();
@@ -68,6 +73,12 @@ async function Topic({ params }: { params: Promise<{ subjectId: string; topicId:
     return { id: q.id, text: q.text, marks: q.marks, year: paper?.year ?? 0, examType: paper?.exam_type ?? "" };
   });
   const likely = likelyQuestions(questions, (analysis?.repeats ?? []).filter((r) => r.topic_id === topicId));
+  const ready = notes.choice?.status === "done" ? notes.choice : null;
+  const answers = ready && likely.length
+    ? answerPages(
+        ((await supabase.rpc("note_pages_for_questions", { p_note: ready.noteId, p_questions: likely.slice(0, 50).map((l) => l.question.id) })).data ?? []) as { question_id: string; page_no: number }[],
+      )
+    : new Map<string, number[]>();
   const sessions = (study?.items.find((i) => i.subject.id === subjectId)?.tasks ?? []).filter((t) => t.topicId === topicId);
 
   return (
@@ -96,6 +107,8 @@ async function Topic({ params }: { params: Promise<{ subjectId: string; topicId:
         sessions={progress?.sessions ?? 0}
         lines={[learner ? paceLine(learner.pace) : null, difficultyLine(learner?.difficulty[topicId])]}
       />
+
+      <InYourNotes subjectId={subjectId} topicId={topicId} notes={notes} />
 
       <section aria-labelledby="q-title" className="flex flex-col gap-3">
         <div>
@@ -130,6 +143,12 @@ async function Topic({ params }: { params: Promise<{ subjectId: string; topicId:
                     </li>
                   ))}
                 </ol>
+                {ready && answers.get(q.id) && (
+                  <OpenPages filePath={ready.filePath} pages={answers.get(q.id)!} prefix="Answer likely on" compact />
+                )}
+                {ai.ai_features && ready && (
+                  <AskAi label="Write the answer from my notes" feature={{ kind: "notes-answer", body: { question_id: q.id, note_id: ready.noteId } }} />
+                )}
                 {ai.ai_features && <ExplainQuestion questionId={q.id} />}
               </li>
             ))}
@@ -168,6 +187,42 @@ async function Topic({ params }: { params: Promise<{ subjectId: string; topicId:
         {ai.ai_features && <AskAi label={`Explain “${topic.name}” simply`} feature={{ kind: "topic", body: { topic_id: topicId } }} />}
       </section>
     </>
+  );
+}
+
+/** Change request #22: the pages of the student's chosen notes PDF that cover this topic. */
+function InYourNotes({ subjectId, topicId, notes }: { subjectId: string; topicId: string; notes: PlanNotesState }) {
+  const choice: PlanNote | null = notes.choice;
+  if (!choice) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        Tip: <Link href={`/study/${subjectId}`} className="underline">pick a notes PDF for your plan</Link> to see which pages cover this topic.
+      </p>
+    );
+  }
+  const pages = notes.pages.get(topicId) ?? [];
+  return (
+    <section aria-labelledby="notes-title" className="flex flex-col gap-2 rounded-xl border bg-card p-4">
+      <h2 id="notes-title" className="text-sm font-medium text-muted-foreground">In your notes · {choice.title}</h2>
+      {choice.status !== "done" ? (
+        <p className="text-sm">{choice.status === "failed" ? "We couldn't read this PDF." : "Still reading your PDF. Check back in a minute."}</p>
+      ) : (
+        <>
+          {pages.length > 0 ? (
+            <OpenPages filePath={choice.filePath} pages={pages} />
+          ) : (
+            <p className="text-sm">Not in your notes. Use another source for this topic, or add the pages if you know them.</p>
+          )}
+          <FixPages
+            noteId={choice.noteId}
+            topicId={topicId}
+            current={pages}
+            pageCount={choice.pageCount}
+            fixed={notes.fixes.some((f) => f.topic_id === topicId)}
+          />
+        </>
+      )}
+    </section>
   );
 }
 

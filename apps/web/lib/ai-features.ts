@@ -24,7 +24,8 @@ export type AiFeature =
   | { kind: "plan-explanation"; body: { plan_id: string } }
   | { kind: "topic"; body: { topic_id: string } }
   | { kind: "search-answer"; body: { q: string; subject_id?: string } }
-  | { kind: "example-answer"; body: { question_id: string; guide: string } };
+  | { kind: "example-answer"; body: { question_id: string; guide: string } }
+  | { kind: "notes-answer"; body: { question_id: string; note_id: string } };
 
 /** Is any AI chosen? (Shows "Ask AI", tutor and explain buttons.) */
 export function aiChosen(llm: LlmSettings | null, prefs: AiPrefs): boolean {

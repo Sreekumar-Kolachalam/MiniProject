@@ -238,3 +238,10 @@ export function searchContent(
   if (params.type) qs.set("type", params.type);
   return aiRequest(`/search?${qs}`, accessToken, searchResponseSchema, { method: "GET", cache: "no-store" }, fetchImpl);
 }
+
+const notePagesSchema = z.object({ status: z.enum(["done", "reading"]) });
+
+/** Change request #22: ask the AI service to read a note the student chose for a plan. */
+export function readNotePages(accessToken: string, noteId: string, fetchImpl: typeof fetch = fetch): Promise<z.infer<typeof notePagesSchema>> {
+  return aiRequest(`/notes/${encodeURIComponent(noteId)}/pages`, accessToken, notePagesSchema, { method: "POST" }, fetchImpl);
+}

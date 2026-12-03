@@ -21,6 +21,7 @@ from .analysis.service import analyse_subject
 from .assistant.service import ingest_kb_document, ingest_kb_document_gave_up
 from .config import get_settings
 from .ingest.pipeline import ingest_paper, set_paper_status
+from .note_pages import index_note_pages, index_note_pages_gave_up
 from .notes import ingest_note, ingest_note_gave_up
 from .notify.senders import EmailSender, TelegramSender
 from .notify.service import Senders, tick
@@ -52,6 +53,7 @@ HANDLERS: dict[str, JobType] = {
     "analyse_subject": JobType(run=analyse_subject),
     "ingest_note": JobType(run=ingest_note, on_give_up=ingest_note_gave_up),
     "ingest_kb_document": JobType(run=ingest_kb_document, on_give_up=ingest_kb_document_gave_up),
+    "index_note_pages": JobType(run=index_note_pages, on_give_up=index_note_pages_gave_up),
 }
 
 

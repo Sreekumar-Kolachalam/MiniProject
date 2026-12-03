@@ -17,6 +17,7 @@ from .llm.prompts import (
     NOT_FOUND,
     TUTOR,
     example_answer_prompt,
+    notes_answer_prompt,
     plan_prompt,
     search_prompt,
     topic_prompt,
@@ -250,3 +251,68 @@ async def example_answer(
     except AiUnavailable as exc:
         return AiAnswer(available=False, reason=exc.reason)
     return answer(result)
+
+
+class NotesAnswerBody(BaseModel):
+    question_id: UUID
+    note_id: UUID
+
+
+MAX_NOTE_PAGES = 3
+PAGE_CHARS = 2500
+
+
+async def answer_pages(
+    supabase: Supabase, user: CurrentUser, note_id: UUID, question: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """The note pages that answer a question (as the student, so only readable notes): the
+    full-text matches, else the pages tagged to the question's topic."""
+    token = user.access_token
+    matches = await supabase.rpc_as_user(
+        token,
+        "note_pages_for_questions",
+        {"p_note": str(note_id), "p_questions": [question["id"]]},
+    )
+    params = {"note_id": f"eq.{note_id}", "select": "page_no,text", "order": "page_no"}
+    if matches:
+        numbers = ",".join(str(m["page_no"]) for m in matches)
+        params["page_no"] = f"in.({numbers})"
+    elif question.get("topic_id"):
+        params["topic_id"] = f"eq.{question['topic_id']}"
+        params["limit"] = str(MAX_NOTE_PAGES)
+    else:
+        return []
+    return await supabase.select_as_user(token, "note_pages", params)
+
+
+@router.post("/notes-answer")
+async def notes_answer(
+    body: NotesAnswerBody, user: UserDep, supabase: SupabaseDep, provider: ProviderDep
+) -> AiAnswer:
+    """Change request #22: answer a past question from the student's chosen notes PDF."""
+    try:
+        # The pages may be the student's own notes, so "never send my content" applies.
+        provider = await choose_provider(supabase, user, provider, own_content=True)
+        rows = await supabase.select_as_user(
+            user.access_token,
+            "questions",
+            {"id": f"eq.{body.question_id}", "select": "id,text,marks,topic_id"},
+        )
+        if not rows:
+            raise HTTPException(status_code=404, detail="Question not found")
+        question = rows[0]
+        question.setdefault("id", str(body.question_id))
+        pages = await answer_pages(supabase, user, body.note_id, question)
+        if not pages:
+            return AiAnswer(available=True, text=NOT_FOUND)
+        sources = [
+            {"kind": "note", "source": f"page {p['page_no']}", "snippet": p["text"][:PAGE_CHARS]}
+            for p in pages[:MAX_NOTE_PAGES]
+        ]
+        prompt = notes_answer_prompt(question["text"], question.get("marks"), sources)
+        result = await complete(
+            supabase, provider, prompt, system=GROUNDED, user_id=user.id, max_tokens=1500
+        )
+    except AiUnavailable as exc:
+        return AiAnswer(available=False, reason=exc.reason)
+    return answer(result, [{**s, "snippet": s["snippet"][:160]} for s in sources])

@@ -4,9 +4,12 @@ import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
+import { PlanNotesPicker } from "@/components/study/plan-notes-picker";
 import { PlanView } from "@/components/study/plan-view";
 import { buttonVariants } from "@/components/ui/button";
 import { minutesLabel, todayIST } from "@/lib/plan";
+import { pagesLabel } from "@/lib/plan-notes";
+import { loadPlanNotes } from "@/lib/plan-notes-server";
 import { daysUntil, examCountdown, progress, shortDay, topicsInPlan } from "@/lib/study";
 import { loadStudy, toPlanTasks } from "@/lib/study-server";
 import { createClient } from "@/lib/supabase/server";
@@ -38,11 +41,11 @@ async function SubjectPlan({ params }: { params: Promise<{ subjectId: string }> 
   if (!item) notFound();
   if (!item.plan) redirect(`/study/${subjectId}/setup`);
 
-  const { data: units } = await supabase
-    .from("syllabus_units")
-    .select("unit_no, title, syllabus_topics(id, name)")
-    .eq("subject_id", subjectId)
-    .order("unit_no");
+  const [{ data: units }, notes] = await Promise.all([
+    supabase.from("syllabus_units").select("unit_no, title, syllabus_topics(id, name)").eq("subject_id", subjectId).order("unit_no"),
+    loadPlanNotes(supabase, userId, subjectId),
+  ]);
+  const notesReady = notes.choice?.status === "done";
   const today = todayIST();
   const days = item.examDate ? daysUntil(today, item.examDate) : null;
   const planned = topicsInPlan(item.tasks);
@@ -73,6 +76,8 @@ async function SubjectPlan({ params }: { params: Promise<{ subjectId: string }> 
         <PlanView tasks={toPlanTasks([item])} today={today} planId={item.plan.id} notes={item.plan.notes} userId={userId} />
       </section>
 
+      <PlanNotesPicker subjectId={subjectId} choice={notes.choice} options={notes.options} />
+
       <section aria-labelledby="what-title" className="flex flex-col gap-3">
         <div>
           <h2 id="what-title" className="text-lg font-semibold">What to study</h2>
@@ -89,6 +94,13 @@ async function SubjectPlan({ params }: { params: Promise<{ subjectId: string }> 
                     {shortDay(t.firstDate)}{t.lastDate !== t.firstDate ? ` → ${shortDay(t.lastDate)}` : ""} · {minutesLabel(t.minutes)} over {t.sessions} session{t.sessions === 1 ? "" : "s"}
                     {t.revisions ? ` (${t.revisions} revision${t.revisions === 1 ? "" : "s"})` : ""}
                   </span>
+                  {notesReady && (
+                    <span className="block text-xs">
+                      {notes.pages.get(t.topicId)?.length
+                        ? `Read: ${pagesLabel(notes.pages.get(t.topicId)!)} of your notes`
+                        : <span className="text-muted-foreground">Not in your notes</span>}
+                    </span>
+                  )}
                 </span>
                 {t.doneSessions === t.sessions && <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">Done</span>}
               </Link>

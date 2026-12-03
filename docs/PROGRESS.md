@@ -891,3 +891,32 @@ Plan:
 3. A small helper `uploadHref(kind, subjectId)` in lib/upload.ts builds the link (unit-tested).
 4. Client component components/search/upload-picker.tsx (tested: both kinds, needs a subject).
 5. The Search nav hint mentions uploading.
+
+### Change request #22: use a notes PDF in the study plan (3 Dec, user said "build")
+Plan:
+1. Migration 20: `note_pages` (one row per PDF page: text, topic, full-text index; readable by
+   whoever can read the note, written only by the worker), `notes.pages_status/page_count`,
+   `plan_notes` (a student's chosen PDF per subject, owner RLS, queues indexing),
+   `plan_note_fixes` (a student's own page corrections), and `note_pages_for_questions()`
+   (best pages per past question by full-text rank, runs as the student).
+2. Worker job `index_note_pages`: page text (PDF text, OCR for picture pages), privacy redact,
+   each page tagged to a topic with the existing tagger; untagged pages between two pages of
+   the same topic join it; a note uploaded for one topic fills its untagged pages with it.
+3. Web: "Your notes for this plan" picker on the study page; "Read: pages 12–15" on each topic
+   in the plan; the topic page shows "In your notes", "Not in your notes", "Answer likely on
+   page 13" per past question, a "Wrong pages? Fix" form and, with AI on, "Write the answer
+   from my notes" (pages only, grounded).
+4. Tests: pytest (paging, smoothing, job), Vitest (page ranges, fixes, picker), SQL
+   `plan_notes.sql` two-user test (can't pick or read pages of another student's private note).
+Done (3 Dec):
+- Migration 20 + `supabase/tests/plan_notes.sql` (22 checks); all 14 SQL suites and the two-worker
+  test pass on a fresh reset; 43/43 tables have RLS.
+- AI service: `app/note_pages.py` (page text, tagging, gap filling, job + `POST /notes/{id}/pages`
+  so it works without a worker), `/ai/notes-answer`; 423 tests.
+- Web: picker on the study page, "Read: pages …" per topic, "In your notes", "Answer likely on
+  page …", page fixes, "Write the answer from my notes" (AI on); 293 tests, build passes.
+- Checked in the browser on a local stack with a 6-page test PDF (own text): pages 1–3 Waterfall
+  (page 2 by gap filling), 4 Incremental, 5 XP, 6 Risk evaluation; XP questions point to page 5;
+  a fix to 4–5 shows; the signed link opens the PDF at #page=5; with no worker running, choosing
+  an unprocessed note got it processed and indexed by the AI service.
+- Live: needs migration 20 applied (pending the user's OK).

@@ -65,6 +65,17 @@ def example_answer_prompt(question: str, marks: int | None, guide: str) -> str:
     )
 
 
+def notes_answer_prompt(question: str, marks: int | None, pages: Sequence[dict[str, Any]]) -> str:
+    """Change request #22: an exam answer written only from the student's chosen notes pages."""
+    size = f"a {marks}-mark" if marks else "an"
+    return (
+        f"Sources (pages of my notes):\n{sources_block(pages)}\n\n"
+        f"Write {size} exam answer to this question using only these pages:\n{question}\n"
+        "Cite the page source for every point, like [1]. Mark where a diagram should go with "
+        "[Diagram: ...]. Keep it to the length a student could write in the exam."
+    )
+
+
 def parse_prompt(text: str, main_total: int) -> str:
     return (
         "Split this question paper into sub-questions. Reply with JSON of the form "

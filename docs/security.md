@@ -82,3 +82,12 @@ What protects student data, and how each part is tested. Decisions: 0010 (deleti
 - Teachers read a student's check-ins and quick checks only while that student has `share_progress` on, and only within their own college; read-only.
 - Grades (`grade_entries`, `past_semesters`) are owner-only, refused for logged-out visitors, deleted with the account, never visible to teachers.
 - Tested by `supabase/tests/teachers.sql` (33 checks).
+
+## 11. Notes PDF in the study plan (decision 0019)
+- `note_pages`: readable only by someone who can read the note (RLS through `notes`); written only
+  by the service. Page text is privacy-redacted (emails, phone numbers, USNs) before storing.
+- `plan_notes` / `plan_note_fixes`: owner-only; a choice must be a readable, non-failed PDF of the
+  same subject; rate-limited (50 choices, 200 fixes a day). `POST /notes/{id}/pages` only reads a
+  note the caller chose (30 a day).
+- `note_pages_for_questions` runs as the student (security invoker). Covered by
+  `supabase/tests/plan_notes.sql`.

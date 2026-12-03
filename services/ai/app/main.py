@@ -17,6 +17,7 @@ from .auth import CurrentUser, current_user, get_supabase
 from .config import get_settings
 from .learner.router import router as learner_router
 from .llm.router import router as llm_router
+from .note_pages import router as note_pages_router
 from .notes import router as notes_router
 from .papers import router as papers_router
 from .plans import router as plans_router
@@ -52,6 +53,7 @@ def create_app(allowed_origins: list[str]) -> FastAPI:
     app.include_router(plans_router)
     app.include_router(account_router)
     app.include_router(notes_router)
+    app.include_router(note_pages_router)
     app.include_router(announcements_router)
     app.include_router(telegram_router)
     app.include_router(search_router)

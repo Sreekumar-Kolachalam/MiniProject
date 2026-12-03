@@ -75,6 +75,7 @@ class FakeSupabase:
                 "/rest/v1/rpc/search_content",
                 "/rest/v1/rpc/kb_search",
                 "/rest/v1/rpc/topic_difficulty",
+                "/rest/v1/rpc/note_pages_for_questions",
             )
             and token == GOOD_TOKEN
         ):

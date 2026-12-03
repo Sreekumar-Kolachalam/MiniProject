@@ -27,6 +27,7 @@ class Limit:
 LIMITS: dict[str, Limit] = {
     "papers": Limit(20, DAY, "paper uploads today"),
     "notes": Limit(20, DAY, "note uploads today"),
+    "note_pages": Limit(30, DAY, "notes read for your plans today"),
     "plans": Limit(30, DAY, "plan changes today"),
     "search": Limit(120, HOUR, "searches this hour"),
     "analysis": Limit(120, HOUR, "analysis requests this hour"),

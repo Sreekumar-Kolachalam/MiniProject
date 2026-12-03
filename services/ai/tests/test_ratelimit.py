@@ -27,6 +27,7 @@ def test_every_limited_action_has_a_sane_limit() -> None:
     assert set(LIMITS) == {
         "papers",
         "notes",
+        "note_pages",
         "plans",
         "search",
         "analysis",
