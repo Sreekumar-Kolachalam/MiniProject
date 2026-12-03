@@ -31,6 +31,7 @@ class FakeSupabase:
     deleted_users: list[str] = field(default_factory=list)
     my_private_papers: list[dict[str, Any]] = field(default_factory=list)
     topics: dict[str, str] = field(default_factory=dict)  # topic_id -> subject_id
+    units: dict[str, str] = field(default_factory=dict)  # unit_id -> subject_id (user selects)
     notes: dict[str, dict[str, Any]] = field(default_factory=dict)
     replaced: list[str] = field(default_factory=list)
     saved_keys: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
@@ -133,6 +134,8 @@ class FakeSupabase:
             return [row] if row and visible else []
         if table == "syllabus_units" and is_service:
             return self.syllabus
+        if table == "syllabus_units" and wanted in self.units:
+            return [{"id": wanted, "subject_id": self.units[wanted]}]
         if table == "syllabus_topics":
             subject = self.topics.get(wanted)
             return [{"unit_id": "unit-x", "unit": {"subject_id": subject}}] if subject else []

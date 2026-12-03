@@ -133,5 +133,30 @@ select nt.login('bbbbbbbb-0000-0000-0000-00000000000b');
 select nt.check_eq((select count(*) from public.list_topic_notes((select id from topic))), 0::bigint, 'a valid report takes the note down');
 
 reset role;
+-- Notes for a whole module or the whole subject (no topic) are listed under every topic they
+-- cover, after the topic's own notes; a different module's notes are not.
+create temp table wide as
+  select 'module' as kind, * from public.register_note('aaaaaaaa-0000-0000-0000-00000000000a',
+    '00000000-0000-0000-0000-000000000004', (select unit_id from topic), null,
+    'Whole module notes', '00000000-0000-0000-0000-000000000004/w1.pdf', 'hash-w1', 'shared')
+  union all
+  select 'subject', * from public.register_note('aaaaaaaa-0000-0000-0000-00000000000a',
+    '00000000-0000-0000-0000-000000000004', null, null,
+    'Whole subject notes', '00000000-0000-0000-0000-000000000004/w2.pdf', 'hash-w2', 'shared')
+  union all
+  select 'other module', * from public.register_note('aaaaaaaa-0000-0000-0000-00000000000a',
+    '00000000-0000-0000-0000-000000000004',
+    (select u.id from public.syllabus_units u
+     where u.subject_id = '00000000-0000-0000-0000-000000000004' and u.id <> (select unit_id from topic)
+     order by u.unit_no limit 1), null,
+    'Another module', '00000000-0000-0000-0000-000000000004/w3.pdf', 'hash-w3', 'shared');
+update public.notes set status = 'done' where id in (select note_id from wide);
+select nt.login('bbbbbbbb-0000-0000-0000-00000000000b');
+select nt.check_eq((select string_agg(title || ':' || covers, ', ') from public.list_topic_notes((select id from topic))),
+  'Whole module notes:module, Whole subject notes:subject', 'a topic lists its module''s and subject''s notes, not another module''s');
+select nt.login('cccccccc-0000-0000-0000-00000000000c');
+select nt.check_eq((select count(*) from public.list_topic_notes((select id from topic))), 0::bigint,
+  'C (other university) still sees no notes');
+reset role;
 \echo 'All notes sharing checks passed.'
 rollback;

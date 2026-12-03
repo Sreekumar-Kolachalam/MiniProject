@@ -921,3 +921,26 @@ Done (3 Dec):
   an unprocessed note got it processed and indexed by the AI service.
 - Live: migration 20 applied on 2026-12-04 (user approved): note_pages, plan_notes and
   plan_note_fixes exist with RLS; 0 public tables without RLS.
+
+### Fix: notes for a whole module (4 Dec, user: "if someone is uploading full module notes asking the topic doesn't make sense")
+Plan:
+1. Upload form asks "What do these notes cover?": a module (or the whole subject), then
+   optionally one topic ("Whole module" is the default). No topic is needed any more.
+2. AI service `POST /notes` takes `unit_id` as well as `topic_id`; checks the module belongs to
+   the subject (and matches the topic's module if both are sent).
+3. Migration 21: `list_topic_notes` also returns notes covering the topic's whole module or the
+   whole subject, with a `covers` column (topic / module / subject); topic notes come first.
+4. Browse list shows a "Whole module" / "Whole subject" badge on those notes.
+5. Tests: pytest (unit checks), Vitest (form, badge), SQL `notes_sharing.sql` (module and
+   subject notes are listed under a topic; another module's notes are not).
+Done (4 Dec):
+- Upload form: "What do these notes cover?" Module (or "All modules"), then an optional topic
+  ("The whole module" by default). Service `POST /notes` takes `unit_id`; checks the module is
+  in the subject and matches the topic's module.
+- Migration 21: `list_topic_notes` adds notes on the topic's whole module and the whole subject
+  (`covers` column), after the topic's own notes. Browse shows a "Whole module" / "Whole subject" badge.
+- Tests: SQL all 14 suites + job lock pass (43/43 tables RLS); AI 427; web 298, lint, typecheck,
+  build. Checked in the browser: a Module 3 upload with no topic lists under a Module 3 topic
+  with the badge and not under a Module 1 topic.
+- Live: needs migration 21 applied (pending the user's OK). Until then, uploads of module notes
+  work but those notes don't show when browsing a topic.

@@ -48,10 +48,11 @@ async function NotesContent({
   const supabase = await createClient();
   const [subject, units] = await Promise.all([
     supabase.from("subjects").select("id, code, name").eq("id", subjectId).maybeSingle(),
-    supabase.from("syllabus_units").select("unit_no, title, syllabus_topics(id, name)").eq("subject_id", subjectId).order("unit_no"),
+    supabase.from("syllabus_units").select("id, unit_no, title, syllabus_topics(id, name)").eq("subject_id", subjectId).order("unit_no"),
   ]);
   if (!subject.data) notFound();
   const groups: TopicGroup[] = (units.data ?? []).map((u) => ({
+    unitId: u.id,
     unitNo: u.unit_no,
     title: u.title,
     topics: [...u.syllabus_topics].sort((a, b) => a.name.localeCompare(b.name)),
@@ -77,7 +78,7 @@ async function NotesContent({
       />
       {tab === "browse" ? (
         <section aria-label="Browse notes" className="flex flex-col gap-4">
-          <p className="text-sm text-muted-foreground">Notes shared by students, best-voted first. Pick a topic.</p>
+          <p className="text-sm text-muted-foreground">Notes shared by students and teachers, best-voted first. Pick a topic to see its notes and any notes on its whole module or subject.</p>
           <form method="get" className="flex flex-wrap items-end gap-2">
             <label className="flex flex-1 flex-col gap-1.5 text-sm">
               <span className="font-medium">Topic</span>
@@ -109,7 +110,7 @@ async function NotesContent({
       ) : (
         <section aria-label="Share your notes" className="flex flex-col gap-3">
           <p className="text-sm text-muted-foreground">
-            Upload your own notes for a topic. Classmates can vote on them; good notes earn you reputation.
+            Upload your notes for one topic, a whole module or the whole subject. Classmates can vote on them; good notes earn you reputation.
           </p>
           <NoteUpload subjectId={subject.data.id} groups={groups} initialTopicId={topicId} />
         </section>

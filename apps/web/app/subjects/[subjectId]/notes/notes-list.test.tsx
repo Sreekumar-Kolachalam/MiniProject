@@ -64,4 +64,11 @@ describe("NotesList", () => {
     expect(screen.getByText("By teacher")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Upvote COCOMO summary" })).toBeNull();
   });
+
+  it("says when a note covers a whole module or the whole subject", () => {
+    render(<NotesList notes={[note({ id: "m", title: "Mod", covers: "module" }), note({ id: "s", title: "All", covers: "subject" }), note({ id: "t", title: "Top", covers: "topic" })]} actions={actions()} />);
+    expect(screen.getByText("Whole module")).toBeTruthy();
+    expect(screen.getByText("Whole subject")).toBeTruthy();
+    expect(screen.getAllByText(/^Whole /)).toHaveLength(2);
+  });
 });

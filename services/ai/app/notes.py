@@ -24,7 +24,9 @@ MAX_TEXT = 20000
 
 class RegisterNote(BaseModel):
     subject_id: UUID
+    # A note covers one topic, a whole module (unit_id only) or the whole subject (neither).
     topic_id: UUID | None = None
+    unit_id: UUID | None = None
     title: str = Field(min_length=3, max_length=120)
     share: bool = True
     file_path: str
@@ -47,6 +49,28 @@ async def _topic_unit(supabase: Supabase, token: str, topic_id: UUID, subject_id
     return rows[0]["unit_id"]
 
 
+async def _check_unit(supabase: Supabase, token: str, unit_id: UUID, subject_id: UUID) -> str:
+    """The module, after checking it belongs to this subject."""
+    rows = await supabase.select_as_user(
+        token, "syllabus_units", {"id": f"eq.{unit_id}", "select": "id,subject_id"}
+    )
+    if not rows or rows[0]["subject_id"] != str(subject_id):
+        raise HTTPException(status_code=400, detail="That module is not part of this subject")
+    return str(unit_id)
+
+
+async def _note_unit(supabase: Supabase, token: str, body: RegisterNote) -> str | None:
+    """The note's module: from its topic, or the chosen module, or none (whole subject)."""
+    if body.topic_id:
+        unit_id = await _topic_unit(supabase, token, body.topic_id, body.subject_id)
+        if body.unit_id and str(body.unit_id) != unit_id:
+            raise HTTPException(status_code=400, detail="That topic is not in the chosen module")
+        return unit_id
+    if body.unit_id:
+        return await _check_unit(supabase, token, body.unit_id, body.subject_id)
+    return None
+
+
 @router.post("", status_code=201, dependencies=[Depends(rate_limit("notes"))])
 async def register_note(
     body: RegisterNote,
@@ -63,11 +87,7 @@ async def register_note(
     )
     if not subjects:
         raise HTTPException(status_code=404, detail="Subject not found")
-    unit_id = (
-        await _topic_unit(supabase, user.access_token, body.topic_id, body.subject_id)
-        if body.topic_id
-        else None
-    )
+    unit_id = await _note_unit(supabase, user.access_token, body)
     data = await supabase.download(body.file_path, MAX_UPLOAD_BYTES, NOTES_BUCKET)
     if data is None:
         raise HTTPException(status_code=400, detail="Upload not found. Upload the file first.")

@@ -80,6 +80,11 @@ export function NotesList({ notes: initial, actions = defaultActions }: { notes:
                 {n.title}
               </button>
               {n.by_teacher && <TeacherBadge className="self-start" />}
+              {(n.covers === "module" || n.covers === "subject") && (
+                <span className="self-start rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium">
+                  {n.covers === "module" ? "Whole module" : "Whole subject"}
+                </span>
+              )}
               <p className="text-xs text-muted-foreground">
                 {n.is_mine ? "You" : n.contributor} · reputation {n.contributor_reputation}
                 {n.visibility === "private" && " · private"}

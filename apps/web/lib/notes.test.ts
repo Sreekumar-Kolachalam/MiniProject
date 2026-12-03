@@ -17,15 +17,21 @@ describe("votes", () => {
 
 describe("noteFormSchema", () => {
   const topicId = "00000000-0000-0000-0000-0000000000aa";
+  const unitId = "00000000-0000-0000-0000-0000000000bb";
   it("accepts a titled note with the copyright box ticked", () => {
-    expect(noteFormSchema.safeParse({ title: " COCOMO ", topicId, copyright: true }).success).toBe(true);
+    expect(noteFormSchema.safeParse({ title: " COCOMO ", unitId, topicId, copyright: true }).success).toBe(true);
   });
   it("requires the copyright confirmation", () => {
-    const r = noteFormSchema.safeParse({ title: "COCOMO", topicId, copyright: false });
+    const r = noteFormSchema.safeParse({ title: "COCOMO", unitId, topicId, copyright: false });
     expect(r.error?.issues[0].message).toBe("Confirm these are your own notes or a question paper");
   });
-  it("requires a title and a topic", () => {
-    const r = noteFormSchema.safeParse({ title: "ab", topicId: "", copyright: true });
-    expect(r.error?.issues.map((i) => i.path[0])).toEqual(["title", "topicId"]);
+  it("requires a title and what the notes cover", () => {
+    const r = noteFormSchema.safeParse({ title: "ab", unitId: "", topicId: "", copyright: true });
+    expect(r.error?.issues.map((i) => i.path[0])).toEqual(["title", "unitId"]);
+    expect(r.error?.issues[1].message).toBe("Choose the module these notes cover, or the whole subject");
+  });
+  it("needs no topic for notes on a whole module or the whole subject", () => {
+    expect(noteFormSchema.safeParse({ title: "Module 2 notes", unitId, topicId: "", copyright: true }).success).toBe(true);
+    expect(noteFormSchema.safeParse({ title: "All modules", unitId: "all", topicId: "", copyright: true }).success).toBe(true);
   });
 });

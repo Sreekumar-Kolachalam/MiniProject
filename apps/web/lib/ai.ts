@@ -189,7 +189,8 @@ const registeredNoteSchema = z.object({ note_id: z.string(), duplicate: z.boolea
 
 export function registerNote(
   accessToken: string,
-  body: { subject_id: string; topic_id: string; title: string; share: boolean; file_path: string },
+  /** topic_id and unit_id are null for notes on a whole module (unit only) or subject (neither). */
+  body: { subject_id: string; topic_id: string | null; unit_id: string | null; title: string; share: boolean; file_path: string },
   fetchImpl: typeof fetch = fetch,
 ): Promise<z.infer<typeof registeredNoteSchema>> {
   return aiRequest("/notes", accessToken, registeredNoteSchema, { method: "POST", body: JSON.stringify(body) }, fetchImpl);

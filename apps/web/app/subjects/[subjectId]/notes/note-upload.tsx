@@ -11,14 +11,17 @@ import { noteFormSchema, type NoteFormErrors } from "@/lib/notes";
 import { createClient } from "@/lib/supabase/client";
 import { checkFileBasics, prepareUpload } from "@/lib/upload";
 
-export type TopicGroup = { unitNo: number; title: string; topics: { id: string; name: string }[] };
+export type TopicGroup = { unitId: string; unitNo: number; title: string; topics: { id: string; name: string }[] };
+
+/** What the form sends: a module id or "all" (whole subject), and a topic id or "" (whole module). */
+type Values = { title: string; unitId: string; topicId: string; share: boolean };
 
 type Props = {
   subjectId: string;
   groups: TopicGroup[];
   initialTopicId: string;
   /** Injected in tests: uploads + registers, returns an error or null. */
-  submit?: (file: File, values: { title: string; topicId: string; share: boolean }) => Promise<string | null>;
+  submit?: (file: File, values: Values) => Promise<string | null>;
 };
 
 const selectClass = "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm";
@@ -27,14 +30,16 @@ export function NoteUpload({ subjectId, groups, initialTopicId, submit }: Props)
   const router = useRouter();
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState("");
+  const [unitId, setUnitId] = useState(groups.find((g) => g.topics.some((t) => t.id === initialTopicId))?.unitId ?? "");
   const [topicId, setTopicId] = useState(initialTopicId);
+  const topics = groups.find((g) => g.unitId === unitId)?.topics ?? [];
   const [share, setShare] = useState(true);
   const [copyright, setCopyright] = useState(false);
   const [errors, setErrors] = useState<NoteFormErrors>({});
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
 
-  async function uploadAndRegister(f: File, values: { title: string; topicId: string; share: boolean }) {
+  async function uploadAndRegister(f: File, values: Values) {
     const prepared = await prepareUpload(f, subjectId);
     if (typeof prepared === "string") return prepared;
     const supabase = createClient();
@@ -42,7 +47,10 @@ export function NoteUpload({ subjectId, groups, initialTopicId, submit }: Props)
     if (error && !/already exists|duplicate/i.test(error.message)) return `Upload failed: ${error.message}`;
     const { data } = await supabase.auth.getSession();
     const result = await registerNote(data.session?.access_token ?? "", {
-      subject_id: subjectId, topic_id: values.topicId, title: values.title, share: values.share, file_path: prepared.path,
+      subject_id: subjectId,
+      unit_id: values.unitId === "all" ? null : values.unitId,
+      topic_id: values.topicId || null,
+      title: values.title, share: values.share, file_path: prepared.path,
     });
     return result.duplicate ? "duplicate" : null;
   }
@@ -52,13 +60,13 @@ export function NoteUpload({ subjectId, groups, initialTopicId, submit }: Props)
     const found: NoteFormErrors = {};
     const fileError = checkFileBasics(file);
     if (fileError) found.file = fileError;
-    const parsed = noteFormSchema.safeParse({ title, topicId, copyright });
+    const parsed = noteFormSchema.safeParse({ title, unitId, topicId, copyright });
     if (!parsed.success) for (const i of parsed.error.issues) found[i.path[0] as keyof NoteFormErrors] ??= i.message;
     setErrors(found);
     if (Object.keys(found).length || !file || !parsed.success) return;
     setBusy(true);
     try {
-      const result = await (submit ?? uploadAndRegister)(file, { title: parsed.data.title, topicId, share });
+      const result = await (submit ?? uploadAndRegister)(file, { title: parsed.data.title, unitId, topicId, share });
       if (result && result !== "duplicate") setErrors({ form: result });
       else {
         setDone(result === "duplicate" ? "Someone already shared this exact file, so it's listed once." : "Thanks! Your notes will appear in a minute.");
@@ -84,18 +92,35 @@ export function NoteUpload({ subjectId, groups, initialTopicId, submit }: Props)
         <Input id="note-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. COCOMO II in one page" />
         {errors.title && <p role="alert" className="text-xs text-destructive">{errors.title}</p>}
       </div>
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="note-topic">Topic</Label>
-        <select id="note-topic" className={selectClass} value={topicId} onChange={(e) => setTopicId(e.target.value)}>
-          <option value="">Choose topic…</option>
-          {groups.map((g) => (
-            <optgroup key={g.unitNo} label={`Module ${g.unitNo}: ${g.title}`}>
-              {g.topics.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-            </optgroup>
-          ))}
-        </select>
-        {errors.topicId && <p role="alert" className="text-xs text-destructive">{errors.topicId}</p>}
-      </div>
+      <fieldset className="flex flex-col gap-3">
+        <legend className="mb-1 text-sm font-medium">What do these notes cover?</legend>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="note-unit">Module</Label>
+          <select
+            id="note-unit"
+            className={selectClass}
+            value={unitId}
+            onChange={(e) => {
+              setUnitId(e.target.value);
+              setTopicId("");
+            }}
+          >
+            <option value="">Choose a module…</option>
+            {groups.map((g) => <option key={g.unitId} value={g.unitId}>{`Module ${g.unitNo}: ${g.title}`}</option>)}
+            <option value="all">All modules (the whole subject)</option>
+          </select>
+          {errors.unitId && <p role="alert" className="text-xs text-destructive">{errors.unitId}</p>}
+        </div>
+        {unitId && unitId !== "all" && (
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="note-topic">Topic (optional)</Label>
+            <select id="note-topic" className={selectClass} value={topicId} onChange={(e) => setTopicId(e.target.value)}>
+              <option value="">The whole module</option>
+              {topics.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            </select>
+          </div>
+        )}
+      </fieldset>
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" className="size-4" checked={share} onChange={(e) => setShare(e.target.checked)} />
         Share with students of this subject at my university

@@ -14,12 +14,13 @@ from tests.fake_supabase import GOOD_TOKEN, SUBJECT_ID, FakeSupabase
 
 AUTH = {"Authorization": f"Bearer {GOOD_TOKEN}"}
 TOPIC = "33333333-3333-3333-3333-333333333333"
+UNIT = "55555555-5555-5555-5555-555555555555"
 REAL_PDF = Path(__file__).resolve().parent / "fixtures" / "papers" / "BCS501-dec-2024-jan-2025.pdf"
 
 
 @pytest.fixture
 def fake() -> FakeSupabase:
-    return FakeSupabase(topics={TOPIC: SUBJECT_ID})
+    return FakeSupabase(topics={TOPIC: SUBJECT_ID}, units={UNIT: SUBJECT_ID})
 
 
 def upload(fake: FakeSupabase, data: bytes = b"%PDF-1.4 my notes") -> str:
@@ -51,6 +52,40 @@ def test_a_note_is_registered_with_its_topic_and_unit(make_client, fake):
         "unit-x",
         "private",
     )
+
+
+def test_notes_for_a_whole_module_need_no_topic(make_client, fake):
+    response = make_client(fake).post(
+        "/notes", json=body(upload(fake), topic_id=None, unit_id=UNIT), headers=AUTH
+    )
+    assert response.status_code == 201
+    params = dict(fake.rpc_calls)["register_note"]
+    assert (params["p_topic_id"], params["p_unit_id"]) == (None, UNIT)
+
+
+def test_notes_for_the_whole_subject_need_no_module(make_client, fake):
+    response = make_client(fake).post(
+        "/notes", json=body(upload(fake), topic_id=None), headers=AUTH
+    )
+    assert response.status_code == 201
+    params = dict(fake.rpc_calls)["register_note"]
+    assert (params["p_topic_id"], params["p_unit_id"]) == (None, None)
+
+
+def test_a_module_from_another_subject_is_refused(make_client, fake):
+    other = "66666666-6666-6666-6666-666666666666"
+    fake.units[other] = "some-other-subject"
+    response = make_client(fake).post(
+        "/notes", json=body(upload(fake), topic_id=None, unit_id=other), headers=AUTH
+    )
+    assert response.status_code == 400
+    assert "register_note" not in dict(fake.rpc_calls)
+
+
+def test_a_topic_outside_the_chosen_module_is_refused(make_client, fake):
+    response = make_client(fake).post("/notes", json=body(upload(fake), unit_id=UNIT), headers=AUTH)
+    assert response.status_code == 400
+    assert "register_note" not in dict(fake.rpc_calls)
 
 
 def test_the_same_file_twice_is_one_note(make_client, fake):
