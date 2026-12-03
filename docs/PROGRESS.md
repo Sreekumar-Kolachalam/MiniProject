@@ -942,5 +942,5 @@ Done (4 Dec):
 - Tests: SQL all 14 suites + job lock pass (43/43 tables RLS); AI 427; web 298, lint, typecheck,
   build. Checked in the browser: a Module 3 upload with no topic lists under a Module 3 topic
   with the badge and not under a Module 1 topic.
-- Live: needs migration 21 applied (pending the user's OK). Until then, uploads of module notes
-  work but those notes don't show when browsing a topic.
+- Live: migration 21 applied on 2026-12-04 (user approved): `list_topic_notes` returns `covers`;
+  signed-in students can run it, anon cannot.
