@@ -31,7 +31,7 @@ const units: UnitGroup[] = [
 describe("ReviewRow", () => {
   it("marks the printed module's unit and needs a topic before saving", () => {
     render(<ReviewRow item={item} units={units} save={vi.fn()} />);
-    expect(screen.getByRole("group", { name: /Unit 5: Estimation \(printed module\)/ })).toBeTruthy();
+    expect(screen.getByRole("group", { name: /Module 5: Estimation \(as printed on the paper\)/ })).toBeTruthy();
     expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
   });
 

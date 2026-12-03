@@ -63,7 +63,7 @@ export function ReviewRow({ item, units, save }: Props) {
         {units.map((u) => (
           <optgroup
             key={u.unitId}
-            label={`Unit ${u.unitNo}: ${u.title}${u === hintedUnit ? " (printed module)" : ""}`}
+            label={`Module ${u.unitNo}: ${u.title}${u === hintedUnit ? " (as printed on the paper)" : ""}`}
           >
             {u.topics.map((t) => (
               <option key={t.id} value={t.id}>

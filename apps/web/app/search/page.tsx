@@ -67,9 +67,9 @@ async function Results({ searchParams }: { searchParams: Promise<Record<string, 
           <option value="">All subjects</option>
           {(subjects ?? []).map((s) => <option key={s.id} value={s.id}>{s.code}</option>)}
         </select>
-        <select name="unit" defaultValue={unit ?? ""} aria-label="Unit" className={field}>
-          <option value="">All units</option>
-          {[1, 2, 3, 4, 5].map((u) => <option key={u} value={u}>Unit {u}</option>)}
+        <select name="unit" defaultValue={unit ?? ""} aria-label="Module" className={field}>
+          <option value="">All modules</option>
+          {[1, 2, 3, 4, 5].map((u) => <option key={u} value={u}>Module {u}</option>)}
         </select>
         <select name="type" defaultValue={type} aria-label="Type" className={field}>
           {KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
@@ -104,7 +104,7 @@ function ResultCard({ r }: { r: SearchResult }) {
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <span className="rounded-full bg-muted px-2 py-0.5 font-medium text-foreground">{BADGE[r.kind]}</span>
         <span className="font-mono">{r.subject_code}</span>
-        {r.unit_no && <span>Unit {r.unit_no}</span>}
+        {r.unit_no && <span>Module {r.unit_no}</span>}
         {r.topic_name && r.kind !== "topic" && <span>{r.topic_name}</span>}
         {r.source && <span>· {r.source}</span>}
         {r.kind === "note" && <span>· {r.votes} votes</span>}

@@ -36,7 +36,7 @@ def plan_prompt(tasks: Sequence[dict[str, Any]]) -> str:
 def topic_prompt(topic: str, unit: str, keywords: Sequence[str]) -> str:
     hint = f" Key words: {', '.join(keywords)}." if keywords else ""
     return (
-        f"Explain the topic '{topic}' (from the unit '{unit}') simply.{hint}\n"
+        f"Explain the topic '{topic}' (from the module '{unit}') simply.{hint}\n"
         "Use: a one-line definition, 3-5 key points, one everyday example, and one line on "
         "how it is usually asked in exams. Under 200 words."
     )

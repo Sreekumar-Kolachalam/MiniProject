@@ -18,6 +18,12 @@ const subjects = [
 const reply = (extra = {}) => ({ available: true, text: "COCOMO estimates effort.\nCheck: what does it estimate?", reason: null, chat_id: "c1", level_label: "Just starting", check: null, ...extra });
 
 describe("TutorChat (#14)", () => {
+  it("lists topics by VTU module, not unit", () => {
+    render(<TutorChat chatId={null} subjects={subjects} aiOn send={vi.fn()} />);
+    expect(screen.getByRole("option", { name: "Module 4 · COCOMO" })).toBeTruthy();
+    expect(screen.queryByText(/Unit 4/)).toBeNull();
+  });
+
   it("starts a chat for the chosen subject and topic, then moves to its page", async () => {
     const send = vi.fn().mockResolvedValue(reply());
     render(<TutorChat chatId={null} subjects={subjects} aiOn send={send} />);

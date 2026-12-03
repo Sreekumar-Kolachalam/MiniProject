@@ -74,7 +74,7 @@ async function Topic({ params }: { params: Promise<{ subjectId: string; topicId:
     <>
       <Link href={`/study/${subjectId}`} className="text-sm text-muted-foreground underline">← {subject?.code ?? "Your plan"}</Link>
       <header className="space-y-2">
-        <span className={cn("inline-block rounded-full px-2 py-0.5 text-xs font-medium", unitTagClass(unit.unit_no))}>Unit {unit.unit_no} · {unit.title}</span>
+        <span className={cn("inline-block rounded-full px-2 py-0.5 text-xs font-medium", unitTagClass(unit.unit_no))}>Module {unit.unit_no} · {unit.title}</span>
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{topic.name}</h1>
       </header>
 

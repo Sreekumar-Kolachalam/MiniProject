@@ -89,7 +89,7 @@ export function NoteUpload({ subjectId, groups, initialTopicId, submit }: Props)
         <select id="note-topic" className={selectClass} value={topicId} onChange={(e) => setTopicId(e.target.value)}>
           <option value="">Choose topic…</option>
           {groups.map((g) => (
-            <optgroup key={g.unitNo} label={`Unit ${g.unitNo}: ${g.title}`}>
+            <optgroup key={g.unitNo} label={`Module ${g.unitNo}: ${g.title}`}>
               {g.topics.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
             </optgroup>
           ))}

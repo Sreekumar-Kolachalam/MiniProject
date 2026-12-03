@@ -115,7 +115,7 @@ export function TutorChat({
             Topic (optional)
             <select value={topic} onChange={(e) => setTopic(e.target.value)} className="h-10 rounded-lg border border-input bg-background px-3 font-normal">
               <option value="">Whole subject</option>
-              {topics.map((t) => <option key={t.id} value={t.id}>Unit {t.unit} · {t.name}</option>)}
+              {topics.map((t) => <option key={t.id} value={t.id}>Module {t.unit} · {t.name}</option>)}
             </select>
           </label>
         </div>

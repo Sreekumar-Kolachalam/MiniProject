@@ -117,7 +117,7 @@ export function SetupForm({ subjectId, units, initialExamDate, initialConfidence
         {units.map((u) => (
           <details key={u.unitNo} className="rounded-lg border p-3" open={u.unitNo === units[0]?.unitNo}>
             <summary className="cursor-pointer text-sm font-medium">
-              Unit {u.unitNo}: {u.title}
+              Module {u.unitNo}: {u.title}
             </summary>
             <ul className="mt-3 flex flex-col gap-3">
               {u.topics.map((t) => {

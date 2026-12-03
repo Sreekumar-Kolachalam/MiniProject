@@ -56,7 +56,7 @@ def explain_question_prompt(
     size = f"{marks} marks" if marks else "marks not given"
     return (
         f"Exam question ({size}): {question}\n"
-        f"Syllabus topic: {topic} (unit: {unit})\n"
+        f"Syllabus topic: {topic} (module: {unit})\n"
         f"How to teach this student: {style_for(level, slow)}\n\n"
         "Reply in three parts with exactly these headings:\n"
         "## Exam answer\n"

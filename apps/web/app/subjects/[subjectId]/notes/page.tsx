@@ -84,7 +84,7 @@ async function NotesContent({
               <select name="topic" defaultValue={topicId} className="h-10 rounded-lg border border-input bg-background px-3 text-sm">
                 <option value="">Choose a topic…</option>
                 {groups.map((g) => (
-                  <optgroup key={g.unitNo} label={`Unit ${g.unitNo}: ${g.title}`}>
+                  <optgroup key={g.unitNo} label={`Module ${g.unitNo}: ${g.title}`}>
                     {g.topics.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
                   </optgroup>
                 ))}
