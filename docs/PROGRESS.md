@@ -919,4 +919,5 @@ Done (3 Dec):
   (page 2 by gap filling), 4 Incremental, 5 XP, 6 Risk evaluation; XP questions point to page 5;
   a fix to 4–5 shows; the signed link opens the PDF at #page=5; with no worker running, choosing
   an unprocessed note got it processed and indexed by the AI service.
-- Live: needs migration 20 applied (pending the user's OK).
+- Live: migration 20 applied on 2026-12-04 (user approved): note_pages, plan_notes and
+  plan_note_fixes exist with RLS; 0 public tables without RLS.
