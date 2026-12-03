@@ -5,6 +5,7 @@ import { useActionState, useState, type FormEvent, type ReactNode } from "react"
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
+  ACCOUNT_TYPES,
   SEMESTERS,
   subjectsFor,
   validateOnboarding,
@@ -29,6 +30,7 @@ const selectClass =
 export function OnboardingForm({ options, initial, action }: Props) {
   const [state, formAction, pending] = useActionState(action, {});
   const [values, setValues] = useState<Values>({
+    accountType: initial?.accountType ?? "student",
     universityId: initial?.universityId ?? "",
     collegeId: initial?.collegeId ?? "",
     branch: initial?.branch ?? "",
@@ -64,6 +66,33 @@ export function OnboardingForm({ options, initial, action }: Props) {
 
   return (
     <form action={formAction} onSubmit={checkBeforeSubmit} noValidate className="flex flex-col gap-4">
+      <fieldset className="flex flex-col gap-1.5">
+        <legend className="mb-1.5 text-sm font-medium">I am a</legend>
+        <div className="grid grid-cols-2 gap-2">
+          {ACCOUNT_TYPES.map((type) => (
+            <label
+              key={type}
+              className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm has-checked:border-foreground has-checked:bg-muted"
+            >
+              <input
+                type="radio"
+                name="accountType"
+                value={type}
+                checked={values.accountType === type}
+                onChange={() => change("accountType", type)}
+              />
+              {type === "student" ? "Student" : "Teacher"}
+            </label>
+          ))}
+        </div>
+        {values.accountType === "teacher" && (
+          <p className="text-xs text-muted-foreground">
+            An admin checks teacher accounts. Until then you can use StudyPilot as a student; once
+            approved, what you post is marked &quot;By teacher&quot; and confirmed straight away.
+          </p>
+        )}
+      </fieldset>
+
       <Field id="universityId" label="University" error={errors.universityId}>
         <select
           id="universityId"

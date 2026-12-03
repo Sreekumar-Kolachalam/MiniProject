@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { TeacherBadge } from "@/components/teacher-badge";
 import { Button } from "@/components/ui/button";
 import { nextVote, REPORT_REASONS, scoreAfter, type NoteCard } from "@/lib/notes";
 import { createClient } from "@/lib/supabase/client";
@@ -69,15 +70,16 @@ export function NotesList({ notes: initial, actions = defaultActions }: { notes:
       <ul className="flex flex-col gap-2">
         {notes.map((n) => (
           <li key={n.id} className="flex gap-3 rounded-lg border p-3">
-            <div className="flex flex-col items-center gap-0.5" aria-label={`Score ${n.score}`}>
+            {n.by_teacher ? null : <div className="flex flex-col items-center gap-0.5" aria-label={`Score ${n.score}`}>
               <Button type="button" size="icon-sm" variant={n.my_vote === 1 ? "default" : "ghost"} disabled={n.is_mine} aria-pressed={n.my_vote === 1} aria-label={`Upvote ${n.title}`} onClick={() => vote(n, 1)}>▲</Button>
               <span className="text-sm tabular-nums">{n.score}</span>
               <Button type="button" size="icon-sm" variant={n.my_vote === -1 ? "default" : "ghost"} disabled={n.is_mine} aria-pressed={n.my_vote === -1} aria-label={`Downvote ${n.title}`} onClick={() => vote(n, -1)}>▼</Button>
-            </div>
+            </div>}
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <button type="button" className="text-left text-sm font-medium underline-offset-2 hover:underline" onClick={() => open(n)}>
                 {n.title}
               </button>
+              {n.by_teacher && <TeacherBadge className="self-start" />}
               <p className="text-xs text-muted-foreground">
                 {n.is_mine ? "You" : n.contributor} · reputation {n.contributor_reputation}
                 {n.visibility === "private" && " · private"}

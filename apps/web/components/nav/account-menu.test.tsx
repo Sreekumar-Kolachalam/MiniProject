@@ -27,7 +27,7 @@ describe("AccountMenu (the dashboard's bottom links, now in the top bar)", () =>
     expect(button.getAttribute("aria-expanded")).toBe("true");
     const menu = screen.getByRole("navigation", { name: "Account" });
     const hrefs = within(menu).getAllByRole("link").map((l) => l.getAttribute("href"));
-    expect(hrefs).toEqual(["/settings", "/onboarding/subjects", "/onboarding", "/privacy"]);
+    expect(hrefs).toEqual(["/grades", "/settings", "/onboarding/subjects", "/onboarding", "/privacy"]); // #18 grades
     expect(within(menu).getByRole("button", { name: /Send feedback/ })).toBeTruthy();
     const logout = within(menu).getByRole("button", { name: "Log out" });
     expect(logout.closest("form")?.getAttribute("action")).toBe("/auth/signout");

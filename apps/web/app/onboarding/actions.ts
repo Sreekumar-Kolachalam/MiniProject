@@ -52,6 +52,19 @@ export async function saveOnboarding(
     .eq("id", userId);
   if (error) return { message: "Could not save your details. Please try again." };
 
+  // Change request #17: "Teacher" asks an admin; "Student" withdraws a request still waiting.
+  const { data: request } = await supabase
+    .from("teacher_requests")
+    .select("status")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (input.accountType === "teacher" && !request) {
+    const { error: requestError } = await supabase.from("teacher_requests").insert({ user_id: userId });
+    if (requestError) return { message: "Saved, but the teacher request could not be sent. Try again." };
+  } else if (input.accountType === "student" && request && request.status !== "approved") {
+    await supabase.from("teacher_requests").delete().eq("user_id", userId);
+  }
+
   await capture("onboarding_done", userId, { semester: input.semester });
   redirect("/onboarding/subjects"); // step 2: the student's own subjects (change request #10)
 }

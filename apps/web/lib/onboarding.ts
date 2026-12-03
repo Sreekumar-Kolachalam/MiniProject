@@ -24,7 +24,12 @@ export type OnboardingOptions = {
 
 export const SEMESTERS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
 
+export const ACCOUNT_TYPES = ["student", "teacher"] as const;
+export type AccountType = (typeof ACCOUNT_TYPES)[number];
+
 export const onboardingSchema = z.object({
+  /** "teacher" asks an admin to approve a teacher account (change request #17). */
+  accountType: z.enum(ACCOUNT_TYPES, { error: "Choose student or teacher" }).default("student"),
   universityId: z.guid("Choose your university"),
   collegeId: z.guid("Choose your college"),
   branch: z.string().trim().min(1, "Choose your branch"),
@@ -54,7 +59,10 @@ export function validateOnboarding(
 }
 
 /** Check the choices fit together (college and branch belong to the university). */
-export function choicesConsistent(input: OnboardingInput, options: OnboardingOptions): boolean {
+export function choicesConsistent(
+  input: Pick<OnboardingInput, "universityId" | "collegeId" | "branch">,
+  options: OnboardingOptions,
+): boolean {
   const college = options.colleges.find((c) => c.id === input.collegeId);
   const program = options.programs.find(
     (p) => p.university_id === input.universityId && p.code === input.branch,

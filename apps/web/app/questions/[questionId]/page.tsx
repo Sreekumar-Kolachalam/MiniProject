@@ -8,6 +8,7 @@ import { ExplainQuestion } from "@/components/tutor/explain-question";
 import { AnswerGuide } from "@/components/guide/answer-guide";
 import { loadAiPrefs } from "@/lib/ai-features-server";
 import { guideFor } from "@/lib/answer-guide";
+import { TeacherBadge } from "@/components/teacher-badge";
 import { createClient } from "@/lib/supabase/server";
 
 import { ExampleAnswers, type ExampleAnswer } from "./example-answers";
@@ -32,7 +33,7 @@ type Row = {
   q_no: string;
   part: string | null;
   topic_id: string | null;
-  paper: { year: number; exam_type: string; subject: { id: string; code: string } | { id: string; code: string }[] } | null;
+  paper: { year: number; exam_type: string; by_teacher?: boolean; subject: { id: string; code: string } | { id: string; code: string }[] } | null;
   topic: { name: string } | { name: string }[] | null;
 };
 
@@ -47,7 +48,7 @@ async function Question({ params }: { params: Promise<{ questionId: string }> })
   const supabase = await createClient();
   const { data } = await supabase
     .from("questions")
-    .select("id, text, marks, q_no, part, topic_id, paper:papers(year, exam_type, subject:subjects(id, code)), topic:syllabus_topics(name)")
+    .select("id, text, marks, q_no, part, topic_id, paper:papers(year, exam_type, by_teacher, subject:subjects(id, code)), topic:syllabus_topics(name)")
     .eq("id", questionId)
     .maybeSingle();
   if (!data) notFound();
@@ -59,7 +60,7 @@ async function Question({ params }: { params: Promise<{ questionId: string }> })
   const userId = claims?.claims?.sub ?? "";
   const [{ data: me }, { data: answers }, { data: myVotes }] = await Promise.all([
     supabase.from("profiles").select("role, banned_at").eq("id", userId).maybeSingle(),
-    supabase.from("example_answers").select("id, body, upvotes, author_id, author:profiles(name)").eq("question_id", questionId),
+    supabase.from("example_answers").select("id, body, upvotes, author_id, by_teacher, author:profiles(name)").eq("question_id", questionId),
     supabase.from("votes").select("target_id, value").eq("target_type", "answer"),
   ]);
   const voteOf = new Map((myVotes ?? []).map((v) => [v.target_id, v.value]));
@@ -70,6 +71,7 @@ async function Question({ params }: { params: Promise<{ questionId: string }> })
     author: first(a.author as { name: string | null } | { name: string | null }[] | null)?.name ?? "a class rep",
     my_vote: voteOf.get(a.id) ?? null,
     is_mine: a.author_id === userId,
+    by_teacher: a.by_teacher ?? false,
   }));
   const canAdd = ["rep", "faculty", "admin"].includes(me?.role ?? "") && !me?.banned_at;
   const ai = await loadAiPrefs();
@@ -82,6 +84,7 @@ async function Question({ params }: { params: Promise<{ questionId: string }> })
         <p className="text-xs text-muted-foreground">
           Q{q.q_no}{q.part ?? ""} · {q.marks ?? "?"} marks · {q.paper?.year} {q.paper?.exam_type}{topic && ` · ${topic.name}`}
         </p>
+        {q.paper?.by_teacher && <TeacherBadge />}
         <h1 className="text-xl font-semibold">{q.text}</h1>
       </div>
       <AnswerGuide question={q.text} marks={q.marks} />

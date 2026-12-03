@@ -4,6 +4,7 @@ import type { Announcement } from "./announcements";
 
 type Row = {
   id: string;
+  by_teacher?: boolean;
   title: string;
   body: string | null;
   deadline: string | null;
@@ -23,7 +24,7 @@ export async function loadAnnouncements(
 ): Promise<Announcement[] | null> {
   let query = supabase
     .from("announcements")
-    .select("id, title, body, deadline, source, kind, state, author_id, subject:subjects(code), confirmations(user_id, value)")
+    .select("id, title, body, deadline, source, kind, state, author_id, by_teacher, subject:subjects(code), confirmations(user_id, value)")
     .order("deadline", { ascending: true, nullsFirst: false })
     .order("created_at", { ascending: false })
     .limit(100);
@@ -36,6 +37,7 @@ export async function loadAnnouncements(
       id: r.id, title: r.title, body: r.body, deadline: r.deadline, source: r.source, kind: r.kind ?? "deadline", state: r.state,
       subject_code: subject?.code ?? null,
       is_mine: r.author_id === userId,
+      by_teacher: r.by_teacher ?? false,
       upvotes: r.confirmations.filter((c) => c.value === 1).length,
       downvotes: r.confirmations.filter((c) => c.value === -1).length,
       my_vote: (r.confirmations.find((c) => c.user_id === userId)?.value ?? null) as Announcement["my_vote"],

@@ -8,6 +8,7 @@ from ..learner.model import LearnerProfile
 from ..learner.service import TaskHistory, load_difficulty, load_profile, task_history
 from ..supabase import Supabase
 from .core import Plan, SubjectInput, TopicStats, make_plan
+from .exam_need import ExamNeed, exam_need
 
 IST = timezone(timedelta(hours=5, minutes=30))
 LAST_N = 5
@@ -28,6 +29,7 @@ def subject_input(
     profile: LearnerProfile | None = None,
     difficulty: dict[str, float] | None = None,
     history: TaskHistory | None = None,
+    need: ExamNeed | None = None,
 ) -> SubjectInput:
     last_n = min(LAST_N, analysis.get("basis", {}).get("papers", 0))
     topics = [
@@ -63,6 +65,7 @@ def subject_input(
         understanding=profile.understanding() if profile else {},
         studied_on=history.studied_on if history else {},
         revised=history.revised if history else set(),
+        exam_need=need,
     )
 
 
@@ -78,6 +81,21 @@ async def _syllabus_topics(supabase: Supabase, subject_id: str) -> list[dict[str
     ]  # fmt: skip
 
 
+async def load_exam_needs(supabase: Supabase, token: str) -> dict[str, ExamNeed]:
+    """Per subject: the exam mark the student's target grade needs (#18; own rows only)."""
+    rows = await supabase.select_as_user(
+        token,
+        "grade_entries",
+        {"select": "subject_id,cie,see,cie_only,target_grade", "subject_id": "not.is.null"},
+    )
+    needs = {}
+    for row in rows:
+        need = exam_need(row)
+        if need is not None:
+            needs[row["subject_id"]] = need
+    return needs
+
+
 async def gather_inputs(
     supabase: Supabase, token: str, user_id: str, history: dict[str, TaskHistory]
 ) -> list[SubjectInput]:
@@ -87,6 +105,7 @@ async def gather_inputs(
     rows = await supabase.select_as_user(token, "topic_confidence", {"select": "topic_id,score"})
     confidence = {r["topic_id"]: r["score"] for r in rows}
     profile = await load_profile(supabase, token, confidence)
+    needs = await load_exam_needs(supabase, token)
     inputs = []
     for exam in exams:
         sid = exam["subject_id"]
@@ -104,6 +123,7 @@ async def gather_inputs(
                 profile=profile,
                 difficulty=await load_difficulty(supabase, token, sid),
                 history=history.get(sid),
+                need=needs.get(sid),
             )
         )
     return inputs

@@ -18,6 +18,7 @@ import {
   type Vote,
 } from "@/lib/announcements";
 import { createClient } from "@/lib/supabase/client";
+import { TeacherBadge } from "@/components/teacher-badge";
 import { cn } from "@/lib/utils";
 
 type Actions = {
@@ -72,7 +73,7 @@ export function AnnouncementCard({ item, actions = defaultActions }: { item: Ann
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <span className="rounded-full bg-foreground px-2 py-0.5 text-xs font-medium text-background">{kind.label}</span>
-          <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${badge.className}`}>{badge.label}</span>
+          {a.by_teacher ? <TeacherBadge /> : <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${badge.className}`}>{badge.label}</span>}
           {a.subject_code && <span className="rounded-full border px-2 py-0.5 font-mono text-xs text-muted-foreground">{a.subject_code}</span>}
           <span className="text-xs text-muted-foreground">{SOURCE_LABEL[a.source]}</span>
         </div>

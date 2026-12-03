@@ -58,4 +58,10 @@ describe("NotesList", () => {
     render(<NotesList notes={[]} actions={actions()} />);
     expect(screen.getByText(/No notes for this topic yet/)).toBeTruthy();
   });
+
+  it("a teacher's note says BY TEACHER and has no voting (change request #17)", () => {
+    render(<NotesList notes={[note({ by_teacher: true, contributor: "Prof. Rao" })]} actions={actions()} />);
+    expect(screen.getByText("By teacher")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Upvote COCOMO summary" })).toBeNull();
+  });
 });

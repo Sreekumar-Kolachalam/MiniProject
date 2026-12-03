@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 from ..learner.model import LEVEL_LABEL, level_of, pace_note, revision_gaps
+from .exam_need import ExamNeed, exam_factor, exam_note
 
 SLOT = 15  # minutes: smallest planned block
 BASE_MINUTES, EXTRA_MINUTES = 45, 45
@@ -53,6 +54,8 @@ class SubjectInput:
     understanding: dict[str, int] = field(default_factory=dict)  # latest rating 1..5
     studied_on: dict[str, date] = field(default_factory=dict)  # first study day, for revisions
     revised: set[tuple[str, date]] = field(default_factory=set)  # revisions already done
+    # #18: the exam mark the student's target grade needs (from the Grades page).
+    exam_need: ExamNeed | None = None
 
 
 @dataclass
@@ -90,9 +93,11 @@ def topic_minutes(topic: TopicStats, max_marks: float, syllabus_only: bool) -> i
     return round_slot(BASE_MINUTES + EXTRA_MINUTES * topic.marks_per_paper / max_marks)
 
 
-def adapted_minutes(base: int, pace: float, difficulty: float) -> int:
-    """Time for this student on this topic: base x pace x difficulty, in 15-minute slots."""
-    return round_slot(min(max(base * pace * difficulty, MIN_TOPIC_MINUTES), MAX_TOPIC_MINUTES))
+def adapted_minutes(base: int, pace: float, difficulty: float, exam: float = 1.0) -> int:
+    """Time for this student on this topic: base x pace x difficulty x exam need (#18),
+    in 15-minute slots."""
+    minutes = base * pace * difficulty * exam
+    return round_slot(min(max(minutes, MIN_TOPIC_MINUTES), MAX_TOPIC_MINUTES))
 
 
 def knowledge_priority(
@@ -151,6 +156,9 @@ def adaptive_notes(s: SubjectInput, topic_id: str) -> list[str]:
     note = pace_note(s.pace)
     if note:
         notes.append(note)
+    exam = exam_note(s.exam_need)
+    if exam:
+        notes.append(exam)
     return notes
 
 
@@ -236,7 +244,10 @@ def _work_item(s: SubjectInput, t: TopicStats, max_marks: float, notes: list[str
         notes.append(f"{s.code}: skipped {t.name} ({why or f'your confidence is {c}/5'}).")
         return None
     total = adapted_minutes(
-        topic_minutes(t, max_marks, s.syllabus_only), s.pace, s.difficulty.get(t.topic_id, 1.0)
+        topic_minutes(t, max_marks, s.syllabus_only),
+        s.pace,
+        s.difficulty.get(t.topic_id, 1.0),
+        exam_factor(s.exam_need),
     )
     studied = s.studied_minutes.get(t.topic_id, 0)
     remaining = total - studied

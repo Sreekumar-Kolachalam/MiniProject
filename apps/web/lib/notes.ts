@@ -11,6 +11,8 @@ export type NoteCard = {
   contributor: string;
   contributor_reputation: number;
   created_at: string;
+  /** Uploaded by a verified teacher (change request #17): listed first, no voting. */
+  by_teacher?: boolean;
 };
 
 /** Clicking your current vote again removes it; otherwise it becomes the new vote. */

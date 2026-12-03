@@ -13,3 +13,6 @@
 - "Confirm" became **voting**: ↑ "this is true" (+1) and ↓ "this is false" (−1), one vote per student, changeable or removable (`confirmations.value`).
 - **5 upvotes → confirmed** (was 3 confirmations). **At least 3 downvotes and more down than up → disputed**: shown faded with a warning and kept off plans and reminders. Otherwise unverified. Recounted on every vote change.
 - Unchanged: rep/faculty posts are official at once, authors can't vote on their own posts, banned users can't vote, Report stays for spam.
+
+## Update, 3 Dec 2026 (change request #17, decision 0018)
+- Teachers become `faculty` only through an admin's approval of a teacher request. Their announcements, notes, papers and example answers carry "By teacher" (`by_teacher`, set by the server) and are trusted at once; teacher notes and answers are listed first and have no voting.

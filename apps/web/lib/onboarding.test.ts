@@ -29,8 +29,16 @@ describe("validateOnboarding", () => {
     });
     expect(result).toEqual({
       ok: true,
-      data: { universityId: VTU, collegeId: COLLEGE, branch: "CSE", semester: 5 },
+      data: { accountType: "student", universityId: VTU, collegeId: COLLEGE, branch: "CSE", semester: 5 },
     });
+  });
+
+  it("keeps a teacher choice and refuses anything else (change request #17)", () => {
+    const base = { universityId: VTU, collegeId: COLLEGE, branch: "CSE", semester: "5" };
+    const teacher = validateOnboarding({ ...base, accountType: "teacher" });
+    expect(teacher.ok && teacher.data.accountType).toBe("teacher");
+    const admin = validateOnboarding({ ...base, accountType: "admin" });
+    expect(admin).toEqual({ ok: false, errors: { accountType: "Choose student or teacher" } });
   });
 
   it("reports one message per missing field", () => {

@@ -34,7 +34,7 @@ async function OnboardingLoader() {
   const userId = claims?.claims?.sub;
   if (!userId) redirect("/login?next=/onboarding");
 
-  const [universities, colleges, programs, subjects, profile] = await Promise.all([
+  const [universities, colleges, programs, subjects, profile, request] = await Promise.all([
     supabase.from("universities").select("id, name, short_name").order("name"),
     supabase.from("colleges").select("id, university_id, name").order("name"),
     supabase.from("programs").select("id, university_id, code, name").order("code"),
@@ -43,9 +43,10 @@ async function OnboardingLoader() {
       .select("id, university_id, code, name, scheme_year, branch, semester"),
     supabase
       .from("profiles")
-      .select("college_id, branch, semester, colleges(university_id)")
+      .select("college_id, branch, semester, role, colleges(university_id)")
       .eq("id", userId)
       .maybeSingle(),
+    supabase.from("teacher_requests").select("status").eq("user_id", userId).maybeSingle(),
   ]);
   const failed = [universities, colleges, programs, subjects].find((r) => r.error);
   if (failed) {
@@ -71,6 +72,7 @@ async function OnboardingLoader() {
       options={options}
       action={saveOnboarding}
       initial={{
+        accountType: p?.role === "faculty" || (request.data && request.data.status !== "declined") ? "teacher" : "student",
         universityId: universityId ?? "",
         collegeId: p?.college_id ?? "",
         branch: p?.branch ?? "",

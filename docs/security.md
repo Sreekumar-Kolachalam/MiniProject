@@ -75,3 +75,10 @@ What protects student data, and how each part is tested. Decisions: 0010 (deleti
 - Keys only ever go to a fixed list of HTTPS provider hosts (no custom URLs, so no server-side request forgery). Never logged, never returned in responses or errors.
 - Key tests are limited to 5/hour per student. Own-key AI is capped at 200 requests/day.
 - Removing the key, or deleting the account, deletes the Vault secret. Tests: `supabase/tests/own_keys.sql`, `services/ai/tests/test_own_keys.py`.
+
+## 10. Teachers, shared progress and grades (decision 0018)
+- Teacher status is only ever granted by an admin (`decide_teacher_request`), never by the sign-up form; a student cannot change their own `role`.
+- "By teacher" (`by_teacher`) is set by a trigger from the author's role and ignored if sent by the browser; it can't be edited later.
+- Teachers read a student's check-ins and quick checks only while that student has `share_progress` on, and only within their own college; read-only.
+- Grades (`grade_entries`, `past_semesters`) are owner-only, refused for logged-out visitors, deleted with the account, never visible to teachers.
+- Tested by `supabase/tests/teachers.sql` (33 checks).

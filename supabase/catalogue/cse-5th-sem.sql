@@ -280,3 +280,7 @@ from (values
 ) as t(unit_no, name)
 join public.syllabus_units u on u.subject_id = '00000000-0000-0000-0000-000000000008' and u.unit_no = t.unit_no
 on conflict (unit_id, name) do nothing;
+
+-- Credits from the official 2022 scheme (dataset/vtu/official/CSE-5th-sem-scheme-2022.pdf; change request #18).
+update public.subjects set credits = 4 where code in ('BCS501', 'BCS502', 'BCS503') and scheme_year = 2022;
+update public.subjects set credits = 3 where code in ('BCS515C', 'BRMK557') and scheme_year = 2022;

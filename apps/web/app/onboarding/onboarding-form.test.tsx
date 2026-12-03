@@ -66,11 +66,27 @@ describe("OnboardingForm", () => {
     await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
     const formData = (action.mock.calls[0] as unknown[])[1] as FormData;
     expect(Object.fromEntries(formData)).toEqual({
+      accountType: "student",
       universityId: VTU,
       collegeId: COLLEGE,
       branch: "CSE",
       semester: "5",
     });
+  });
+
+  it("lets a teacher say so and explains that an admin checks it (change request #17)", async () => {
+    const action = vi.fn(async () => ({}));
+    render(<OnboardingForm options={options} action={action} />);
+    fireEvent.click(screen.getByRole("radio", { name: "Teacher" }));
+    expect(screen.getByText(/An admin checks teacher accounts/)).toBeTruthy();
+    choose("University", VTU);
+    choose("College", COLLEGE);
+    choose("Branch", "CSE");
+    choose("Semester", "5");
+    fireEvent.click(screen.getByRole("button", { name: "Save and continue" }));
+    await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
+    const formData = (action.mock.calls[0] as unknown[])[1] as FormData;
+    expect(formData.get("accountType")).toBe("teacher");
   });
 
   it("shows a server error message", async () => {

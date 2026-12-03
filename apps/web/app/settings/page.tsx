@@ -2,6 +2,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
+import { ShareProgress } from "@/components/progress/share-progress";
 import { builtinAiReady, loadAiPrefsRaw, loadLlmSettings } from "@/lib/ai-features-server";
 import { createClient } from "@/lib/supabase/server";
 
@@ -22,6 +23,9 @@ export default function SettingsPage() {
       </Suspense>
       <Suspense fallback={null}>
         <AiChoices />
+      </Suspense>
+      <Suspense fallback={null}>
+        <Sharing />
       </Suspense>
       <p className="text-sm">
         Read how we use your data in the <Link href="/privacy" className="underline">privacy notice</Link>.
@@ -56,4 +60,15 @@ async function AiChoices() {
       <AiSettings initial={prefs} />
     </>
   );
+}
+
+/** Change request #16: whether teachers see this student's progress graphs. */
+async function Sharing() {
+  await connection();
+  const supabase = await createClient();
+  const { data: claims } = await supabase.auth.getClaims();
+  const userId = claims?.claims?.sub;
+  if (!userId) return null;
+  const { data } = await supabase.from("profiles").select("share_progress").eq("id", userId).maybeSingle();
+  return <ShareProgress initial={data?.share_progress ?? false} />;
 }

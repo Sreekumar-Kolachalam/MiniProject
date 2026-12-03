@@ -7,7 +7,7 @@ insert into public.universities (id, name, short_name) values
 
 insert into public.colleges (id, university_id, name, code) values
   ('00000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000001',
-   'Demo Institute of Technology', 'DIT');
+   'Rao Bahadur Y Mahabaleswarappa Engineering College', 'RYMEC');
 
 insert into public.programs (id, university_id, code, name) values
   ('00000000-0000-0000-0000-000000000003', '00000000-0000-0000-0000-000000000001',
@@ -139,3 +139,6 @@ from (values
 ) as k (name, keywords)
 join public.syllabus_units u on u.subject_id = '00000000-0000-0000-0000-000000000004'
 where t.unit_id = u.id and t.name = k.name;
+
+-- Credits from the 2022 scheme (change request #18).
+update public.subjects set credits = 4 where code = 'BCS501' and scheme_year = 2022;

@@ -76,4 +76,11 @@ describe("AnnouncementCard (change request #8: types and up/down votes)", () => 
     expect(screen.getByText("General notice")).toBeTruthy();
     expect(screen.queryByText(/^Date:/)).toBeNull();
   });
+
+  it("a teacher's post says BY TEACHER, is confirmed and has no voting (change request #17)", () => {
+    render(<AnnouncementCard item={item({ by_teacher: true, state: "official" })} actions={actions()} />);
+    expect(screen.getByText("By teacher")).toBeTruthy();
+    expect(screen.queryByText("4/5 upvotes to confirm")).toBeNull();
+    expect((screen.getByRole("button", { name: "This is true (4)" }) as HTMLButtonElement).disabled).toBe(true);
+  });
 });

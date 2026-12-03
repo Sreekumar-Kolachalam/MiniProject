@@ -11,6 +11,7 @@ import { createClient } from "@/lib/supabase/server";
 
 import { AiConnectionCheck } from "./ai-connection-check";
 import { DestinationTiles } from "./destination-tiles";
+import { TeacherStatus } from "./teacher-status";
 
 export const metadata = { title: "Dashboard · StudyPilot" };
 
@@ -31,11 +32,14 @@ async function DashboardContent() {
   const userId = claims?.claims?.sub;
   if (!userId) redirect("/login?next=/dashboard");
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("name, branch, semester, colleges(name, university_id)")
-    .eq("id", userId)
-    .maybeSingle();
+  const [{ data: profile }, { data: request }] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("name, branch, semester, role, colleges(name, university_id)")
+      .eq("id", userId)
+      .maybeSingle(),
+    supabase.from("teacher_requests").select("status").eq("user_id", userId).maybeSingle(),
+  ]);
   const college = Array.isArray(profile?.colleges) ? profile.colleges[0] : profile?.colleges;
   if (!profile || !college || !profile.branch || !profile.semester) redirect("/onboarding");
 
@@ -52,6 +56,7 @@ async function DashboardContent() {
         <p className="text-sm text-muted-foreground">
           {college.name} · {profile.branch} · Semester {profile.semester}
         </p>
+        <TeacherStatus role={profile.role} request={request?.status ?? null} />
       </header>
 
       <DestinationTiles />
@@ -114,3 +119,4 @@ async function DashboardContent() {
     </>
   );
 }
+

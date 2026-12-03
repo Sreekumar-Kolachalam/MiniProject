@@ -19,6 +19,8 @@ export type Announcement = {
   upvotes: number;
   downvotes: number;
   my_vote: Vote | null;
+  /** Posted by a verified teacher (change request #17): confirmed at once, no voting. */
+  by_teacher?: boolean;
 };
 
 export const KINDS: Kind[] = ["deadline", "test", "cancelled", "event", "notice"];
@@ -52,7 +54,7 @@ export const DOWNVOTES_TO_DISPUTE = 3;
 
 /** Students vote on others' posts; official posts are already trusted. */
 export function canVote(a: Announcement): boolean {
-  return !a.is_mine && a.state !== "official";
+  return !a.is_mine && a.state !== "official" && !a.by_teacher;
 }
 
 /** Same rule as the database trigger, used to update the card straight after a vote. */
