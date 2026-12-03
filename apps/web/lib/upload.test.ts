@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   checkFileBasics,
+  uploadHref,
   MAX_UPLOAD_BYTES,
   prepareUpload,
   sha256Hex,
@@ -82,5 +83,12 @@ describe("uploadFormSchema", () => {
     const result = uploadFormSchema.safeParse(input);
     expect(result.success).toBe(false);
     expect(result.error?.issues[0].message).toBe(message);
+  });
+});
+
+describe("uploadHref (upload from Search)", () => {
+  it("sends notes to the share tab and papers to the paper upload", () => {
+    expect(uploadHref("notes", "s1")).toBe("/subjects/s1/notes?tab=share");
+    expect(uploadHref("paper", "s1")).toBe("/subjects/s1/upload");
   });
 });

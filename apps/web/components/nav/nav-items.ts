@@ -8,7 +8,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/tutor", label: "AI Tutor", hint: "Explains topics at your level, then checks you got it", icon: Bot },
   { href: "/progress", label: "Progress", hint: "Graphs of how you're improving", icon: LineChart },
   { href: "/announcements", label: "Announcements", hint: "Deadlines and changes from your class", icon: Megaphone },
-  { href: "/search", label: "Search", hint: "Questions, notes and topics in one place", icon: Search },
+  { href: "/search", label: "Search", hint: "Find questions, notes and topics, or upload notes and papers", icon: Search },
   { href: "/assistant", label: "Ask the college", hint: "Answers from your college's documents", icon: MessageCircleQuestion },
 ];
 

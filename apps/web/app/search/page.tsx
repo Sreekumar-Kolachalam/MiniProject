@@ -4,11 +4,12 @@ import { Suspense } from "react";
 
 import { AskAi } from "@/components/ai/ask-ai";
 import { AnswerGuide } from "@/components/guide/answer-guide";
+import { UploadPicker } from "@/components/search/upload-picker";
 import { loadAiPrefs } from "@/lib/ai-features-server";
 import { searchContent, type SearchResult } from "@/lib/ai";
 import { createClient } from "@/lib/supabase/server";
 
-export const metadata = { title: "Search · StudyPilot" };
+export const metadata = { title: "Search and upload · StudyPilot" };
 
 const KINDS = [
   { value: "", label: "Everything" },
@@ -22,7 +23,7 @@ export default function SearchPage({ searchParams }: PageProps<"/search">) {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-5 p-4 sm:p-6">
       <Link href="/dashboard" className="text-sm text-muted-foreground underline">← Your subjects</Link>
-      <h1 className="text-2xl font-semibold tracking-tight">Search</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Search and upload</h1>
       <Suspense fallback={<p className="text-sm text-muted-foreground">Searching…</p>}>
         <Results searchParams={searchParams} />
       </Suspense>
@@ -58,6 +59,7 @@ async function Results({ searchParams }: { searchParams: Promise<Record<string, 
 
   return (
     <>
+      <UploadPicker subjects={subjects ?? []} />
       <form method="get" role="search" className="flex flex-wrap items-end gap-2">
         <label className="flex min-w-48 flex-1 flex-col gap-1 text-sm">
           <span className="font-medium">Search questions, notes and topics</span>

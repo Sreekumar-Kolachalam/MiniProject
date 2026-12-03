@@ -880,3 +880,14 @@ The planner read grade_entries (#18), which isn't in the live database until mig
 makes the plan without them when they can't be read. New test in test_exam_need.py.
 Migration 20261203000019 applied live on 2026-12-03 (user approved): grade_entries, teacher_requests
 (with RLS), credits on all 5 live subjects, the college renamed to RYMEC.
+
+### Upload from Search (3 Dec, user request)
+Plan:
+1. Search page gets an "Upload" box above the search form: choose Notes or Question paper,
+   choose a subject, Continue.
+2. Continue opens the existing forms: notes → /subjects/<id>/notes?tab=share, question paper →
+   /subjects/<id>/upload. No new upload code, so the file checks, RLS, copyright tick and
+   "By teacher" labels stay exactly as they are.
+3. A small helper `uploadHref(kind, subjectId)` in lib/upload.ts builds the link (unit-tested).
+4. Client component components/search/upload-picker.tsx (tested: both kinds, needs a subject).
+5. The Search nav hint mentions uploading.

@@ -66,3 +66,11 @@ export async function prepareUpload(file: File, subjectId: string): Promise<Prep
   const hash = await sha256Hex(buffer);
   return { kind, hash, path: uploadPath(subjectId, hash, kind), contentType: CONTENT_TYPES[kind] };
 }
+
+/** What a student can upload from Search, and where each one's form lives. */
+export type UploadChoice = "notes" | "paper";
+
+export function uploadHref(choice: UploadChoice, subjectId: string): string {
+  const base = `/subjects/${encodeURIComponent(subjectId)}`;
+  return choice === "notes" ? `${base}/notes?tab=share` : `${base}/upload`;
+}
