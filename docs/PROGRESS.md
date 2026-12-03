@@ -878,3 +878,5 @@ All 21 build-guide steps are built and tested. Everything runs locally (database
 The planner read grade_entries (#18), which isn't in the live database until migration
 20261203000019 is applied, so every plan failed. Grade targets are optional, so the planner now
 makes the plan without them when they can't be read. New test in test_exam_need.py.
+Migration 20261203000019 applied live on 2026-12-03 (user approved): grade_entries, teacher_requests
+(with RLS), credits on all 5 live subjects, the college renamed to RYMEC.
