@@ -1,9 +1,12 @@
 """Change request #18: a subject whose target grade needs a high exam mark gets more time."""
 
+import asyncio
 from datetime import date, timedelta
 
 from app.planner.core import SubjectInput, TopicStats, make_plan
 from app.planner.exam_need import ExamNeed, exam_factor, exam_need, exam_note, needed_paper
+from app.planner.service import load_exam_needs
+from app.supabase import SupabaseError
 
 START = date(2027, 1, 4)
 
@@ -62,3 +65,14 @@ def test_a_demanding_target_lengthens_the_plan_and_says_why() -> None:
     assert study_minutes(hard) > study_minutes(easy)
     reasons = " ".join(t.reason for t in hard.tasks if t.kind == "study")
     assert "you need 100/100 in the exam for grade O" in reasons
+
+
+class NoGradesTable:
+    """A database where the grades table is missing (migration not applied yet)."""
+
+    async def select_as_user(self, _token: str, table: str, _params: dict) -> list[dict]:
+        raise SupabaseError(f"read {table} failed with status 404")
+
+
+def test_a_missing_grades_table_does_not_stop_planning() -> None:
+    assert asyncio.run(load_exam_needs(NoGradesTable(), "token")) == {}  # type: ignore[arg-type]

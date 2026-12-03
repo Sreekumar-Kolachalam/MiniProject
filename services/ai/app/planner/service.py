@@ -6,7 +6,7 @@ from typing import Any
 from ..analysis.student import analysis_for_student
 from ..learner.model import LearnerProfile
 from ..learner.service import TaskHistory, load_difficulty, load_profile, task_history
-from ..supabase import Supabase
+from ..supabase import Supabase, SupabaseError
 from .core import Plan, SubjectInput, TopicStats, make_plan
 from .exam_need import ExamNeed, exam_need
 
@@ -82,12 +82,19 @@ async def _syllabus_topics(supabase: Supabase, subject_id: str) -> list[dict[str
 
 
 async def load_exam_needs(supabase: Supabase, token: str) -> dict[str, ExamNeed]:
-    """Per subject: the exam mark the student's target grade needs (#18; own rows only)."""
-    rows = await supabase.select_as_user(
-        token,
-        "grade_entries",
-        {"select": "subject_id,cie,see,cie_only,target_grade", "subject_id": "not.is.null"},
-    )
+    """Per subject: the exam mark the student's target grade needs (#18; own rows only).
+
+    Grade targets only add time, so if they can't be read (e.g. the grades table isn't in this
+    database yet) the plan is made without them instead of failing.
+    """
+    try:
+        rows = await supabase.select_as_user(
+            token,
+            "grade_entries",
+            {"select": "subject_id,cie,see,cie_only,target_grade", "subject_id": "not.is.null"},
+        )
+    except SupabaseError:
+        return {}
     needs = {}
     for row in rows:
         need = exam_need(row)

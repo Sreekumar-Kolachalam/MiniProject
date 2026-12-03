@@ -873,3 +873,8 @@ All 21 build-guide steps are built and tested. Everything runs locally (database
 - Found and fixed in the browser: chart text scaled with the chart width (now drawn at the real width).
 
 **In simple words:** Teachers sign up as teachers and an admin approves them; what they post is marked "By teacher" and trusted straight away. Students see graphs of how they improve (a topic that took 60 minutes and then 30 shows as 50% faster) and can choose to share them with their teachers, who get a class view of who is improving and who needs help. A grades page works out SGPA and CGPA and tells each student what they need in each exam; a hard target gives that subject more study time. The college is now RYMEC.
+
+### Fix 2026-12-03: "Make plan" failed live
+The planner read grade_entries (#18), which isn't in the live database until migration
+20261203000019 is applied, so every plan failed. Grade targets are optional, so the planner now
+makes the plan without them when they can't be read. New test in test_exam_need.py.
