@@ -8,6 +8,7 @@ Scanned PDFs and photos go through OCR (Tesseract) and then the same rules as ty
 Errors (network, missing file) are raised so the worker retries the job.
 """
 
+from types import ModuleType
 from typing import Any
 
 from ..files import MAX_UPLOAD_BYTES
@@ -232,8 +233,34 @@ async def _parse(
             return NEEDS_OCR
         if not ocr.trusted:
             return UNREADABLE
-        text = fmt.normalize_ocr_text(ocr.text)
-    return fmt.split_questions(text), fmt.MAIN_QUESTION_TOTAL, text
+        questions, _, text = best_split(fmt, ocr.text, scanned=True)
+    else:
+        questions, _, text = best_split(fmt, text, scanned=False)
+    return questions, fmt.MAIN_QUESTION_TOTAL, text
+
+
+def best_split(
+    fmt: ModuleType, text: str, *, scanned: bool
+) -> tuple[list[ParsedQuestion], list[str], str]:
+    """Split the text as it is and after OCR clean-up; keep the better result.
+
+    Some "typed" PDFs carry a scanner's OCR layer ("Q.l", "06 Ll"), so they need the clean-up
+    too. A split that passes every check wins; otherwise the one with more questions. The plain
+    text is tried first, so a tie keeps it. Returns (questions, problems, text used).
+    """
+    candidates = [fmt.normalize_ocr_text(text)] if scanned else [text, fmt.normalize_ocr_text(text)]
+    best: tuple[list[ParsedQuestion], list[str], str] | None = None
+    for candidate in candidates:
+        questions = fmt.split_questions(candidate)
+        problems = validate(questions, fmt.MAIN_QUESTION_TOTAL)
+        if best is None or _rank(questions, problems) < _rank(best[0], best[1]):
+            best = (questions, problems, candidate)
+    assert best is not None
+    return best
+
+
+def _rank(questions: list[ParsedQuestion], problems: list[str]) -> tuple[int, int, int]:
+    return (1 if problems else 0, -len(questions), len(problems))
 
 
 def _typed_pdf_text(data: bytes) -> str | None:

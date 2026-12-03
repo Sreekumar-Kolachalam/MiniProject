@@ -1,14 +1,15 @@
-"""LOCAL DEV ONLY: load the 5 BCS501 sample papers into local Supabase and print the analysis.
+"""LOCAL DEV ONLY: load the 5th-sem past papers into local Supabase and print each analysis.
 
-Run from services/ai after `supabase db reset`, with no other worker running:
-    .venv/bin/python -m scripts.load_sample_papers
+Papers come from scripts/paper_manifest.py (BCS501 fixtures + the git-ignored dataset/vtu/).
+Run from services/ai after `supabase db reset` and supabase/catalogue/cse-5th-sem.sql, with no
+other worker running:
+    .venv/bin/python -m scripts.load_sample_papers [CODE ...]
 Refuses to run against anything but a local Supabase.
 """
 
 import asyncio
 import hashlib
 import sys
-from pathlib import Path
 from typing import Any
 
 import httpx
@@ -17,81 +18,101 @@ from app.config import get_settings
 from app.supabase import Supabase
 from app.worker import HANDLERS, Worker
 
-ROOT = Path(__file__).resolve().parents[3]
-SUBJECT = "00000000-0000-0000-0000-000000000004"  # BCS501 in supabase/seed.sql
-PAPERS = {  # file name -> (exam year, exam type)
-    "BCS501-model-set-1-paper": (2024, "model"),
-    "BCS501-dec-2024-jan-2025": (2025, "regular"),
-    "BCS501-june-july-2025": (2025, "regular"),
-    "BCS501-june-july-2025-makeup": (2025, "makeup"),
-    "BCS501-dec-2025-jan-2026": (2026, "regular"),
-}
+from .paper_manifest import SUBJECTS, Paper, papers
 
 
 async def upload(
-    client: httpx.AsyncClient, url: str, headers: dict[str, str], uploader: str
+    client: httpx.AsyncClient, url: str, headers: dict[str, str], uploader: str, paper: Paper
 ) -> None:
-    for name, (year, kind) in PAPERS.items():
-        data = (
-            ROOT / "services" / "ai" / "tests" / "fixtures" / "papers" / f"{name}.pdf"
-        ).read_bytes()
-        digest = hashlib.sha256(data).hexdigest()
-        path = f"{SUBJECT}/{digest}.pdf"
-        await client.post(
-            f"{url}/storage/v1/object/papers/{path}",
-            headers={**headers, "Content-Type": "application/pdf", "x-upsert": "true"},
-            content=data,
-        )
-        params = {
-            "p_uploader": uploader,
-            "p_subject_id": SUBJECT,
-            "p_year": year,
-            "p_exam_type": kind,
-            "p_file_path": path,
-            "p_file_hash": digest,
-            "p_visibility": "shared",
-        }
-        await client.post(f"{url}/rest/v1/rpc/register_paper", headers=headers, json=params)
+    if not paper.path.exists():
+        print(f"  missing (see docs/datasets.md): {paper.path}")
+        return
+    data = paper.path.read_bytes()
+    digest = hashlib.sha256(data).hexdigest()
+    subject = SUBJECTS[paper.code]
+    path = f"{subject}/{digest}.pdf"
+    await client.post(
+        f"{url}/storage/v1/object/papers/{path}",
+        headers={**headers, "Content-Type": "application/pdf", "x-upsert": "true"},
+        content=data,
+    )
+    params = {
+        "p_uploader": uploader,
+        "p_subject_id": subject,
+        "p_year": paper.year,
+        "p_exam_type": paper.exam_type,
+        "p_file_path": path,
+        "p_file_hash": digest,
+        "p_visibility": "shared",
+    }
+    await client.post(f"{url}/rest/v1/rpc/register_paper", headers=headers, json=params)
 
 
-def show(result: dict[str, Any]) -> None:
-    print("basis:", result["basis"])
-    print("paper totals:", sorted(result["paper_totals"].values()))
-    print("top topics:")
-    for t in result["topics"][:8]:
+def show(code: str, result: dict[str, Any]) -> None:
+    print(f"\n{code}  basis: {result['basis']}")
+    print("  paper totals:", sorted(result["paper_totals"].values()))
+    for t in result["topics"][:6]:
         print(
             f"  {t['marks_per_paper']:5.1f} marks/paper  {t['papers']} papers  "
             f"{t['trend']:15}  U{t['unit_no']} {t['name']}"
         )
-    print("repeated questions:", len(result["repeats"]))
-    for rep in result["repeats"][:6]:
-        print(f"  x{rep['times_asked']} {rep['years']} {rep['text'][:70]}")
+    print("  repeated questions:", len(result["repeats"]))
+    for rep in result["repeats"][:3]:
+        print(f"    x{rep['times_asked']} {rep['years']} {rep['text'][:70]}")
 
 
-async def main() -> None:
+async def paper_statuses(client: httpx.AsyncClient, url: str, headers: dict[str, str]) -> None:
+    rows = await client.get(
+        f"{url}/rest/v1/papers",
+        headers=headers,
+        params={"select": "status,status_reason,subject:subjects(code)", "order": "status"},
+    )
+    for row in rows.json():
+        reason = f"  ({row['status_reason'][:80]})" if row["status_reason"] else ""
+        print(f"  {row['subject']['code']:8} {row['status']}{reason}")
+
+
+async def main(codes: list[str]) -> None:
     settings = get_settings()
     url = settings.supabase_url
     if not url.startswith(("http://127.0.0.1", "http://localhost")):
         sys.exit("Refusing to load sample papers into a non-local Supabase")
     key = settings.supabase_service_role_key
     headers = {"apikey": key, "Authorization": f"Bearer {key}"}
-    async with httpx.AsyncClient(timeout=120) as client:
+    chosen = codes or list(SUBJECTS)
+    async with httpx.AsyncClient(timeout=300) as client:
         user = await client.post(
             f"{url}/auth/v1/admin/users",
             headers=headers,
             json={"email": "sample-uploader@studypilot.test", "email_confirm": True},
         )
-        await upload(client, url, headers, user.json()["id"])
+        uploader = user.json().get("id")
+        if uploader is None:  # already created by an earlier run
+            found = await client.get(f"{url}/auth/v1/admin/users", headers=headers)
+            uploader = next(
+                u["id"]
+                for u in found.json()["users"]
+                if u["email"] == "sample-uploader@studypilot.test"
+            )
+        for paper in papers():
+            if paper.code in chosen:
+                await upload(client, url, headers, uploader, paper)
         worker = Worker(Supabase(settings, client), HANDLERS, "sample-loader")
         while await worker.run_once():
             pass
-        rows = await client.get(
-            f"{url}/rest/v1/subject_analysis",
-            headers=headers,
-            params={"subject_id": f"eq.{SUBJECT}", "select": "result"},
-        )
-        show(rows.json()[0]["result"])
+        print("papers:")
+        await paper_statuses(client, url, headers)
+        for code in chosen:
+            rows = await client.get(
+                f"{url}/rest/v1/subject_analysis",
+                headers=headers,
+                params={"subject_id": f"eq.{SUBJECTS[code]}", "select": "result"},
+            )
+            if rows.json():
+                show(code, rows.json()[0]["result"])
+            else:
+                print(f"\n{code}: no analysis (no processed papers)")
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    asyncio.run(main(sys.argv[1:]))

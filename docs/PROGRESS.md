@@ -800,3 +800,24 @@ All 21 build-guide steps are built and tested. Everything runs locally (database
 - Not tested here: a real AI answer (needs a provider key: your Render step). The tutor's prompts and its check-question loop are covered by tests with a fake model.
 
 **In simple words:** The plan now learns from each student. After each session they say how long it took and how well they understood it; a slow student's topics get more time, a fast student's less, weak topics come back sooner, and a topic they're still shaky on gets one more session, all by formulas, with the reason shown. Each topic page shows how well they know it and has a quick self-check. The new AI Tutor explains at the student's level (simple with examples for beginners, short and exam-focused for strong students), asks a question to check, and explains differently if the answer is wrong; one click on any important question gives an exam answer plus an explanation. Students choose: no AI, StudyPilot's free built-in AI, or their own key.
+
+### Load the new 5th-sem papers (user request, 3 Dec)
+**Plan**
+1. Source files: the 33 checked PDFs in the git-ignored `dataset/vtu/` (`docs/datasets.md`); one copy per subject per exam session (typed copy preferred), so no exam is counted twice.
+2. A dry run first (`scripts/dry_run_papers.py`, no database writes): for every paper, text or OCR → VTU splitter → 20-mark checks → topic tags; report per paper how many questions parse, pass the checks and get a confident topic.
+3. Fix what the new papers break in the splitter / OCR clean-up (with regression tests), never by loosening the 20-mark checks. Add topic keywords for the new subjects where tagging is weak, taken from the syllabus wording.
+4. OCR accuracy on a real scan: the Acharya scan of BCS501 Dec 2025/Jan 2026 vs the typed gold for the same exam.
+5. Generalise `scripts/load_sample_papers.py` to every subject and load all papers into the local database; check the analysis per subject in the browser.
+6. Live project only with your OK (papers go through the normal upload + worker path).
+
+**Built**
+- `scripts/paper_manifest.py` (one chosen copy per subject per session), `scripts/dry_run_papers.py` (whole pipeline, nothing saved), `scripts/load_sample_papers.py` now loads every subject from the manifest.
+- Splitter (`formats/vtu.py`) learned the layouts of the new papers, each with a regression test: letters misread as digits in question/module numbers ("Q.l", "Q.I0", "Module-l"); "06 Ll" (marks + misread level); papers whose columns are "Level | COs | Marks" with a bare CO number; a level printed at the end of a text line; bare numbers count as marks only next to a level/CO label or right before the next part/question (so the 0s and 1s of transition tables stay in the question). The pipeline now also tries the OCR clean-up on "typed" PDFs that carry a scanner's text layer and keeps whichever split passes the checks (`best_split`).
+- Data prep (local files): the BGSCET and BLDEACET bundles were split per subject and the two-set model papers per set, so typed copies replace scans where they exist.
+
+**Checks**
+- ✅ BCS501 gold set still 109/109; ruff clean; 390 AI tests pass (+7).
+- ✅ Dry run: 18 of 31 papers pass every check (all clean typed copies); 464/492 questions tagged confidently. Loaded locally: BCS501 6 papers, BCS502 4, BCS503 3, BCS515C 2 (model papers only), BRMK557 3; every paper totals 100 marks.
+- ⚠️ 13 papers go to the review queue: 10 real scans (Tesseract loses the narrow Q-number, part and marks columns of the bordered table; erasing the ruling lines helps only partly) and 3 PDFs whose scanner text layer is garbled. No checks were loosened.
+
+**In simple words:** The papers for the four new subjects are loaded wherever a clean copy exists, and every subject now has its own "most asked topics" and "repeated questions". Scanned papers still need better OCR for the table columns before they count.

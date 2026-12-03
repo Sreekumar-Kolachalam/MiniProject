@@ -53,14 +53,24 @@ PATTERNS: dict[str, re.Pattern[str]] = {
     "end": re.compile(r"^\s*(\*\s*\*\s*\*|Bloom.s Taxonomy Level\s*:)", re.I),
 }
 
+# Some model papers have the columns "Level | COs | Marks", where the CO is a bare number:
+# "L1", "1", "10". When the header shows COs right before Marks, the first number is the CO.
+MIN_LABELS = 4  # level/CO lines needed before marks must sit next to one
+TRAILING_LEVEL = re.compile(r"^(.*\S)\s+L[1-6]$")
+CO_BEFORE_MARKS = re.compile(r"^\s*COs?\s*\n\s*Marks\s*$", re.I | re.M)
+
 
 # -- OCR text ---------------------------------------------------------------------------
 # Tesseract reads the question table row by row, e.g. "Q.2 | a. | Explain ... | 10 | L2 | CO1",
 # or without borders: "Q.01 a" / "Define ... LI col" with the marks on the next line.
 # OCR misreads: CO5 -> COS/col, L2 -> 12/Ll/LI/Ul, "|" -> } { ] [ J, Module -> Medule.
-_OCR_MODULE = re.compile(r"^\s*m.{1,3}ule\b\s*[^\w\s]*\s*(\d{1,2})\b", re.I)
+# Numbers in labels may be misread as letters: "Q.l" = Q.1, "Q.I0" = Q.10, "Module-l" = Module 1.
+_OCR_DIGIT = r"[\dlI|O]"
+_OCR_DIGITS = str.maketrans({"l": "1", "i": "1", "I": "1", "|": "1", "O": "0", "o": "0"})
+_OCR_MODULE = re.compile(rf"^\s*m.{{1,3}}ule\b\s*[^\w\s]*\s*({_OCR_DIGIT}{{1,2}})\b", re.I)
 _OCR_QUESTION = re.compile(
-    r"^Q\.?\s*0*(\d{1,2})[\s_.]*(?:[JI|]?([a-e])[.)]?(?=\s|$))?\s*(.*)$", re.I
+    rf"^Q\.?\s*0*({_OCR_DIGIT}{{1,2}})(?![a-z])[\s_.]*(?:[JI|]?([a-e])[.)]?(?=\s|$))?\s*(.*)$",
+    re.I,
 )
 _OCR_SUBPART = re.compile(r"^([a-e])[.)]?$")
 _OCR_CO = re.compile(r"^C?C[O0Qo][\dlIiSs|]{1,2}$", re.I)
@@ -70,12 +80,17 @@ _OCR_MARKS = re.compile(r"^(\d{1,2})[)\]}]?$")
 _OCR_BORDERS = str.maketrans({"}": "|", "{": "|", "]": "|", "[": "|"})
 
 
+def ocr_number(label: str) -> int:
+    """'l' -> 1, 'I0' -> 10, '07' -> 7."""
+    return int(label.translate(_OCR_DIGITS))
+
+
 def normalize_ocr_text(text: str) -> str:
     """Turn OCR output into the one-item-per-line shape that split_questions expects."""
     out: list[str] = []
     for raw in text.splitlines():
         if m := _OCR_MODULE.match(raw):
-            out.append(f"Module - {m.group(1)}")
+            out.append(f"Module - {ocr_number(m.group(1))}")
             continue
         cells = [c.strip(" _") for c in raw.translate(_OCR_BORDERS).split("|")]
         cells = [c for c in cells if c]
@@ -86,7 +101,7 @@ def normalize_ocr_text(text: str) -> str:
 
 def _ocr_cell_lines(cell: str, rest: list[str]) -> list[str]:
     if m := _OCR_QUESTION.match(cell):
-        lines = [f"Q.{m.group(1)}"]
+        lines = [f"Q.{ocr_number(m.group(1))}"]
         if m.group(2):
             lines.append(f"{m.group(2).lower()}.")
         return lines + (_ocr_cell_lines(m.group(3), rest) if m.group(3) else [])
@@ -110,6 +125,8 @@ def _column_tokens(cell: str) -> list[str] | None:
     Returns None when the cell contains real text.
     """
     tokens = cell.split()
+    if len(tokens) == 2 and (m := _OCR_MARKS.match(tokens[0])) and _OCR_LEVEL.match(tokens[1]):
+        return [m.group(1)]  # "06 Ll": marks and a misread level
     if not tokens or not all(
         _OCR_MARKS.match(t) or _OCR_CO.match(t) or _OCR_LEVEL.match(t) for t in tokens
     ):
@@ -168,11 +185,23 @@ class _Builder:
         self.rows: list[ParsedQuestion] = []
         self.current: ParsedQuestion | None = None
         self.lines: list[str] = []
+        self.level_seen = False
+        self.co_skipped = False
 
     def start(self, module: int, q_no: int, part: str, first_text: str) -> None:
         self.close()
         self.current = ParsedQuestion(module=module, q_no=q_no, part=part, marks=None, text="")
-        self.lines = [first_text] if first_text.strip() else []
+        self.lines = []
+        self.level_seen = False  # "L2" read for this part
+        self.co_skipped = False  # the bare CO number read (papers with a "COs" column)
+        if first_text.strip():
+            self.add_text(first_text)
+
+    def add_text(self, line: str) -> None:
+        if tail := TRAILING_LEVEL.match(line):  # "... client server communication L2"
+            line = tail.group(1)
+            self.level_seen = True
+        self.lines.append(line)
 
     def close(self) -> None:
         if self.current is None:
@@ -196,11 +225,12 @@ def split_questions(text: str) -> list[ParsedQuestion]:
     b = _Builder()
     module: int | None = None
     q_no: int | None = None
+    co_column = bool(CO_BEFORE_MARKS.search(text))
 
-    for raw in text.splitlines():
-        line = raw.strip()
-        if not line:
-            continue
+    lines = [raw.strip() for raw in text.splitlines() if raw.strip()]
+    # Papers that print level/CO columns put the marks next to them (OCR clean-up drops labels).
+    labelled = sum(_is_label(x) for x in lines) >= MIN_LABELS
+    for i, line in enumerate(lines):
         if PATTERNS["end"].match(line) and q_no is not None:
             break
         if m := PATTERNS["module"].match(line):
@@ -220,14 +250,56 @@ def split_questions(text: str) -> list[ParsedQuestion]:
             continue
         if b.current is None:
             continue
-        if (m := PATTERNS["marks"].match(line)) and b.current.marks is None:
-            b.current.marks = int(m.group(1))
+        m = PATTERNS["marks"].match(line)
+        if m and b.current.marks is None and (not labelled or _next_to_label(lines, i)):
+            if co_column and b.level_seen and not b.co_skipped:
+                b.co_skipped = True  # "L1 / 1 / 10": the 1 is the course outcome
+            else:
+                b.current.marks = int(m.group(1))
             continue
+        if m := PATTERNS["level_co"].match(line):
+            b.level_seen = b.level_seen or bool(m.group(1))
+            b.co_skipped = b.co_skipped or bool(m.group(2))  # "CO1" printed: no bare CO number
         if PATTERNS["level_co"].match(line) or PATTERNS["noise"].match(line):
             continue
-        b.lines.append(line)
+        b.add_text(line)
     b.close()
     return b.rows
+
+
+def _is_label(line: str) -> bool:
+    """'L2', 'CO1', 'L2 CO1' (Bloom level / course outcome columns)."""
+    m = PATTERNS["level_co"].match(line)
+    return bool(m and (m.group(1) or m.group(2))) or bool(TRAILING_LEVEL.match(line))
+
+
+def _starts_something(line: str) -> bool:
+    """A new part, question or module, the OR between choices, or the end of the paper."""
+    return bool(
+        re.match(r"^[a-e](?:\.|\s|$)", line)
+        or PATTERNS["question"].match(line)
+        or PATTERNS["module"].match(line)
+        or PATTERNS["end"].match(line)
+        or line.upper() == "OR"
+    )
+
+
+def _next_to_label(lines: list[str], i: int) -> bool:
+    """Marks sit beside the level/CO columns ('08', 'L2', 'CO2' or 'L1', '1', '10').
+
+    A bare number with no label next to it is part of the question, e.g. the 0 and 1
+    of a transition table.
+    """
+    if lines[i].lstrip("0") == "":
+        return False  # 0 is never marks
+    before = lines[max(i - 2, 0) : i]
+    near = [*before[-1:], *lines[i + 1 : i + 2]]
+    if any(_is_label(x) for x in near):
+        return True
+    if i + 1 == len(lines) or _starts_something(lines[i + 1]):
+        return True  # "Q.4 Explain QFD in detail." / "20" / next question
+    # "L1 / 1 / 10": the CO is a bare number between the level and the marks
+    return len(before) == 2 and _is_label(before[0]) and bool(PATTERNS["marks"].match(before[1]))
 
 
 def _start_question(b: _Builder, module: int, q_no: int, rest: str) -> None:

@@ -18,6 +18,11 @@ only the questions extracted from them go into the app. Downloaded 3 Dec 2026; e
 The same VTU exam appears in several colleges' collections: count **one copy per subject per session**
 (prefer the typed copy; keep the scan only as an OCR test).
 
+Prepared copies (made locally from the downloads): the two typed bundles split into one PDF per
+subject (`papers/<code>/<code>-<session>-bgscet.pdf` / `-bldeacet.pdf`) and the two-set model papers
+split per set (`official/BCS515C-model-set-1.pdf`, `-set-2`, same for BRMK557). Which copy is used
+for each session: `services/ai/scripts/paper_manifest.py`.
+
 ## Sources
 
 **VTU official** (`dataset/vtu/official/`)
