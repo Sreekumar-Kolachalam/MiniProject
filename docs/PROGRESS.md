@@ -844,3 +844,9 @@ All 21 build-guide steps are built and tested. Everything runs locally (database
 - ⚠️ 11 papers stay in review (9 scans + 2 garbled text layers): missed marks figures, a question number misread, or no table found on curved pages. Next ideas: straighten curved pages (per-strip deskew), read marks with a second crop size, use the CO column (CO1..CO5 = module) to check question numbers.
 
 **In simple words:** Scanned papers are now read the way a person reads the table, column by column and line by line, so the question numbers and marks are no longer lost. Two more real exam papers now count, including the first real UNIX paper. Badly photographed or curved scans still go to the review queue instead of being guessed.
+
+### Live database: the 20 checked papers (3 Dec, with your OK)
+- Loaded into the live project (`gokggmugrboqsofvxhan`) with one SQL transaction generated from the local database: 20 papers (status done, shared, no uploader) and their 456 questions with topic tags and embeddings; topics matched by subject + unit + name. Rehearsed first on the local database (delete, load, compare, roll back).
+- Live counts after the load: BCS501 6 papers / 139 questions, BCS502 4 / 104, BCS503 3 / 70, BCS515C 3 / 63, BRMK557 4 / 80. The subject analysis is computed by the AI service the first time a student opens a subject (no background worker needed).
+- The PDF files themselves were **not** uploaded to live Storage (college papers are "all rights reserved"; students never see paper files). So these 20 papers can't be re-processed on live; to change them, fix locally and reload the same way.
+- The 11 papers still in review were not loaded.

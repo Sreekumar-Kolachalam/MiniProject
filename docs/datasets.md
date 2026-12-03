@@ -46,6 +46,10 @@ for each session: `services/ai/scripts/paper_manifest.py`.
 - Exam timetable Dec 26/Jan 27 (scan): https://vtu.ac.in/wp-content/uploads/2026/12/TT_UG_PG_D26J27_30_11_2026.pdf
 - 2022-scheme B.E./B.Tech regulations (typed): https://vtu.ac.in/wp-content/uploads/2023/05/Regulations-Clr-BE-BTECH-2022-611-02052023.pdf
 
+## On the live site
+The 20 papers that pass every check (see `docs/PROGRESS.md`, 3 Dec) are in the live database as
+questions only; the PDFs are not uploaded.
+
 ## Not used
 - CMRIT DSpace (http://203.201.63.46:8080/…): did not respond on 3 Dec 2026. Has BRMK557 Dec 25/Jan 26 and a solutions bundle; retry later.
 - Scribd / SlideShare solved papers: need a login and are third-party uploads of uncertain copyright.
