@@ -117,7 +117,11 @@ def ocr_images(images: list[Image.Image]) -> OcrResult:
     return OcrResult(text=text, mean_confidence=round(mean, 1), chars=len(text.strip()))
 
 
+def page_images(data: bytes, kind: str) -> list[Image.Image]:
+    """kind: 'pdf' (one image per page) or 'jpg'/'png' (a photo)."""
+    return pdf_to_images(data) if kind == "pdf" else [open_image(data)]
+
+
 def ocr_file(data: bytes, kind: str) -> OcrResult:
     """kind: 'pdf' (a scanned PDF) or 'jpg'/'png' (a photo)."""
-    images = pdf_to_images(data) if kind == "pdf" else [open_image(data)]
-    return ocr_images(images)
+    return ocr_images(page_images(data, kind))

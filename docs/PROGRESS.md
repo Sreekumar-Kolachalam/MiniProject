@@ -821,3 +821,26 @@ All 21 build-guide steps are built and tested. Everything runs locally (database
 - ⚠️ 13 papers go to the review queue: 10 real scans (Tesseract loses the narrow Q-number, part and marks columns of the bordered table; erasing the ruling lines helps only partly) and 3 PDFs whose scanner text layer is garbled. No checks were loosened.
 
 **In simple words:** The papers for the four new subjects are loaded wherever a clean copy exists, and every subject now has its own "most asked topics" and "repeated questions". Scanned papers still need better OCR for the table columns before they count.
+
+### Table-aware OCR for scanned papers (user request, 3 Dec)
+**Plan**
+1. Why: on real scans Tesseract reads the question text but drops the narrow "Q.1 / a. / marks" columns of the bordered table, so 10 of 13 scans find no questions.
+2. New `app/ingest/ocr_table.py`: find the table's ruling lines on each page (numpy line detection: long vertical/horizontal runs of dark pixels), erase them, cut the page into the column bands between the vertical lines, and OCR each band on its own (text band as a block; the narrow Q / part / marks bands as sparse text).
+3. Rebuild the paper top to bottom by each word's height on the page: question number and part letter from the left bands, the text lines, the marks from the first band right of the text; written in the splitter's usual one-item-per-line shape. No table found → the current OCR path, unchanged.
+4. Pipeline: for a scan, try both readings (table-aware and the current one) and keep whichever passes the checks (`best_split`). The confidence gate counts only the words inside the table, so stamps and margins don't sink it. No check is loosened.
+5. Tests: synthetic table images drawn in the test (lines, Q labels, parts, marks) → the right questions and marks; a page without a table falls back.
+6. Measure: the 13 scans (dry run), plus question-text accuracy on 3 real scan/typed pairs of the same exam (BCS501, BCS502 and BCS503 Dec 25/Jan 26).
+
+**Built**
+- `app/ingest/ocr_table.py`: finds the table's column lines (Otsu ink threshold, long vertical ink runs, weak figure lines ignored), erases the ruling lines (long straight horizontal runs summed over a few rows, so a tilted line counts and a diagonal watermark doesn't), cuts the text column into single lines and reads each one (`--psm 7`), plus the marks cell (digits only) and the question-number cell at the same height. Marks figures and numbers are placed at the top of their cell (they may sit in its middle); every marks figure starts a part; questions start at Module / OR rows and read numbers. Part letters are not read (too unreliable in narrow cells).
+- `pipeline.read_paper()`: one place that reads a file. Scans are read as plain OCR and table-aware; a typed PDF whose text fails the checks (a garbled scanner layer) also gets the table-aware reading; `best_split` keeps the reading that passes the checks. A scan is trusted if either reading is confident. Used by the worker, the dry run and the new `scripts/eval_scan_pairs.py`.
+- Tests: `tests/test_ocr_table.py` (rebuilding rows into questions, finding/erasing a drawn table, a drawn question table read end to end with Tesseract).
+
+**Checks**
+- ✅ BCS501 gold 109/109; ruff clean; 398 AI tests pass (+8).
+- ✅ Dry run: 20 of 31 papers pass every check (was 18). New: BCS515C June/July 2025 (the first real UNIX exam) and BRMK557 June/July 2026, both read table-aware; spot-checked: all 20 questions with the right numbers and marks and readable text.
+- ✅ Loaded locally: BCS501 6 papers, BCS502 4, BCS503 3, BCS515C 3, BRMK557 4.
+- ⚠️ Scan accuracy on the 3 real scan/typed pairs (`eval_scan_pairs`): 6/79 questions right. The two Acharya Dec 2025/Jan 2026 scans are photographed at an angle with curved pages: no table is found and plain OCR is under the confidence bar; the BCS501 scan of the same exam reads only partly.
+- ⚠️ 11 papers stay in review (9 scans + 2 garbled text layers): missed marks figures, a question number misread, or no table found on curved pages. Next ideas: straighten curved pages (per-strip deskew), read marks with a second crop size, use the CO column (CO1..CO5 = module) to check question numbers.
+
+**In simple words:** Scanned papers are now read the way a person reads the table, column by column and line by line, so the question numbers and marks are no longer lost. Two more real exam papers now count, including the first real UNIX paper. Badly photographed or curved scans still go to the review queue instead of being guessed.

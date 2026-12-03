@@ -12,10 +12,8 @@ from collections import Counter
 import httpx
 
 from app.config import get_settings
-from app.ingest.extract import extract_pdf
 from app.ingest.formats import vtu
-from app.ingest.ocr import ocr_file
-from app.ingest.pipeline import best_split, load_topics
+from app.ingest.pipeline import load_topics, read_paper
 from app.supabase import Supabase
 from app.tagging.embedder import default_embedder
 from app.tagging.tagger import Tagger, Topic
@@ -23,20 +21,12 @@ from app.tagging.tagger import Tagger, Topic
 from .paper_manifest import SUBJECTS, Paper, papers
 
 
-def paper_text(paper: Paper) -> tuple[str, str, bool]:
-    """(how it was read, text, scanned?)."""
-    data = paper.path.read_bytes()
-    extracted = extract_pdf(data)
-    if not extracted.looks_scanned:
-        return "typed", extracted.text, False
-    ocr = ocr_file(data, "pdf")
-    how = f"OCR {ocr.mean_confidence:.0f}%" + ("" if ocr.trusted else " UNTRUSTED")
-    return how, ocr.text, True
-
-
 def report(paper: Paper, tagger: Tagger, verbose: bool) -> Counter[str]:
-    how, text, scanned = paper_text(paper)
-    questions, problems, _ = best_split(vtu, text, scanned=scanned)
+    reading = read_paper(vtu, paper.path.read_bytes(), "pdf")
+    if isinstance(reading, str):
+        print(f"  REVIEW {paper.name:48} {reading}")
+        return Counter(papers=1)
+    questions, problems, _, how = reading
     tags = tagger.tag_many([q.text for q in questions], [q.module for q in questions])
     confident = sum(1 for t in tags if not t.needs_review)
     status = "OK " if not problems else "REVIEW"

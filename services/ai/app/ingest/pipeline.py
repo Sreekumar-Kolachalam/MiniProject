@@ -8,6 +8,7 @@ Scanned PDFs and photos go through OCR (Tesseract) and then the same rules as ty
 Errors (network, missing file) are raised so the worker retries the job.
 """
 
+from collections.abc import Sequence
 from types import ModuleType
 from typing import Any
 
@@ -21,7 +22,8 @@ from ..tagging.tagger import Tagger, TagResult, Topic
 from .extract import ExtractError, extract_pdf
 from .formats import get_format
 from .models import ParsedQuestion
-from .ocr import UNREADABLE, OcrUnavailable, ocr_file
+from .ocr import UNREADABLE, OcrUnavailable, ocr_images, page_images, tesseract_available
+from .ocr_table import read_table
 from .validate import validate
 
 NEEDS_OCR = "needs OCR"
@@ -222,33 +224,60 @@ async def _parse(
     if fmt is None:
         return f"No question-paper format for {university} yet"
 
-    try:
-        text = _typed_pdf_text(data) if kind == "pdf" else None
-    except ExtractError:
-        return "The PDF could not be opened"
-    if text is None:  # a photo, or a PDF that is really a scan
-        try:
-            ocr = ocr_file(data, kind)
-        except OcrUnavailable:
-            return NEEDS_OCR
-        if not ocr.trusted:
-            return UNREADABLE
-        questions, _, text = best_split(fmt, ocr.text, scanned=True)
-    else:
-        questions, _, text = best_split(fmt, text, scanned=False)
+    reading = read_paper(fmt, data, kind)
+    if isinstance(reading, str):
+        return reading
+    questions, _, text, _ = reading
     return questions, fmt.MAIN_QUESTION_TOTAL, text
 
 
+def read_paper(
+    fmt: ModuleType, data: bytes, kind: str
+) -> tuple[list[ParsedQuestion], list[str], str, str] | str:
+    """A paper file -> (questions, problems, text used, how it was read), or a review reason.
+
+    Typed PDFs use their text. Scans and photos are read twice, as plain OCR and table-aware
+    (ocr_table.py); a typed PDF whose text fails the checks (a garbled scanner text layer) also
+    gets the table-aware reading. The split that passes the checks wins (best_split).
+    """
+    try:
+        typed = _typed_pdf_text(data) if kind == "pdf" else None
+    except ExtractError:
+        return "The PDF could not be opened"
+    if typed is not None:
+        questions, problems, text = best_split(fmt, typed, scanned=False)
+        if not problems or not tesseract_available():
+            return questions, problems, text, "typed"
+        table = read_table(page_images(data, kind))
+        if table is None or not table.trusted:
+            return questions, problems, text, "typed"
+        best = best_split(fmt, typed, scanned=False, extra=[table.text])
+        return *best, "table OCR" if best[2] == table.text else "typed"
+    try:
+        images = page_images(data, kind)
+        ocr = ocr_images(images)
+    except OcrUnavailable:
+        return NEEDS_OCR
+    table = read_table(images)
+    if not ocr.trusted and not (table and table.trusted):
+        return UNREADABLE
+    best = best_split(fmt, ocr.text, scanned=True, extra=[table.text] if table else [])
+    return *best, "table OCR" if table and best[2] == table.text else "OCR"
+
+
 def best_split(
-    fmt: ModuleType, text: str, *, scanned: bool
+    fmt: ModuleType, text: str, *, scanned: bool, extra: Sequence[str] = ()
 ) -> tuple[list[ParsedQuestion], list[str], str]:
-    """Split the text as it is and after OCR clean-up; keep the better result.
+    """Split the text as it is and after OCR clean-up (plus any `extra` readings, used as they
+    are, such as the table-aware OCR); keep the best result.
 
     Some "typed" PDFs carry a scanner's OCR layer ("Q.l", "06 Ll"), so they need the clean-up
-    too. A split that passes every check wins; otherwise the one with more questions. The plain
-    text is tried first, so a tie keeps it. Returns (questions, problems, text used).
+    too. A split that passes every check wins; otherwise the one with more questions. Earlier
+    candidates win ties: the plain text first, then the extra readings.
+    Returns (questions, problems, text used).
     """
-    candidates = [fmt.normalize_ocr_text(text)] if scanned else [text, fmt.normalize_ocr_text(text)]
+    own = [fmt.normalize_ocr_text(text)] if scanned else [text, fmt.normalize_ocr_text(text)]
+    candidates = [*own, *extra]
     best: tuple[list[ParsedQuestion], list[str], str] | None = None
     for candidate in candidates:
         questions = fmt.split_questions(candidate)
