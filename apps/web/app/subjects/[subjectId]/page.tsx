@@ -66,9 +66,15 @@ async function SubjectContent({ params }: { params: Promise<{ subjectId: string 
             </p>
           )}
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Link href={`/study/${subject.id}`} className={buttonVariants({ size: "lg" })}>
             Make my study plan
+          </Link>
+          <Link
+            href={`/subjects/${subject.id}/pack`}
+            className={buttonVariants({ size: "lg", variant: "outline" })}
+          >
+            Subject pack
           </Link>
           <Link
             href={`/subjects/${subject.id}/notes`}

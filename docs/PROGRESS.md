@@ -1004,3 +1004,29 @@ Done (4 Dec):
 - Checked in the browser: a 3-page CN PDF chosen for BCS502; Q2a "Explain the layers of TCP/IP
   protocol suite" shows page 3's layer list. (The pane blocks pop-ups, so the PDF tab itself was
   not opened there; the button is the same one the topic page uses.)
+
+### Change request #19: subject pack (4 Dec, user said "build 19 20 21")
+Plan:
+1. Migration 23 `list_subject_notes(subject)`: every note of the subject the student may read
+   (own, or shared in their university; done), with its module number, what it covers and the
+   topic name. Same visibility rules as `list_topic_notes`.
+2. New page `/subjects/<id>/pack` ("Subject pack" button on the subject page): notes grouped
+   Module 1–5 (whole-module notes, then topic notes), then whole-subject notes; each file opens
+   only when tapped (a 5-minute signed link), so nothing big downloads up front.
+3. Past papers: every paper of the subject in the shared pool, newest first, each opening
+   `/papers/<id>`, the paper rebuilt from its stored questions (module by module, "OR" between
+   the choices, marks per part) with "Print or save as PDF". No paper files are uploaded or
+   served (live has none: college papers stay unpublished), so this works on live as it is.
+4. Tests: SQL (`notes_sharing.sql`: own/shared/other university/not done), Vitest (grouping
+   notes by module, rebuilding a paper, the pack and paper pages' parts).
+Done (4 Dec):
+- Migration 23 `list_subject_notes`; `/subjects/<id>/pack` ("Subject pack" button on the subject
+  page): notes for Module 1–5 (whole-module first, then topic notes), "Share yours" where a
+  module has none, then whole-subject notes; files open only when tapped. Previous papers newest
+  first (same-session papers numbered "paper 1/2", since only year + exam type are stored), each
+  opening `/papers/<id>`: the paper rebuilt module by module with OR, marks and per-question
+  links, "Print or save as PDF". `/papers` added to the signed-in pages.
+- SQL: notes_sharing.sql +6 pack checks; all 13 suites pass on a fresh database. Web 325 (+12),
+  lint, typecheck, build. Checked in the browser with local BCS501 data (6 papers, 3 notes).
+- #20 and #21 not built (user: "build 19 for now").
+- Live: needs migration 23 (pending the user's OK). Until then the pack shows the papers but no notes.

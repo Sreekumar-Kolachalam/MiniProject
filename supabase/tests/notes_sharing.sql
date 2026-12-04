@@ -196,5 +196,27 @@ select nt.login('bbbbbbbb-0000-0000-0000-00000000000b');
 select nt.check_eq((select topic_page from public.list_topic_notes((select id from topic)) where covers = 'module'), 3,
   'another student''s page fix does not change mine');
 reset role;
+-- #19 Subject pack: every readable note of the subject with its module; same privacy rules.
+select public.register_note('aaaaaaaa-0000-0000-0000-00000000000a',
+  '00000000-0000-0000-0000-000000000004', (select unit_id from topic), null,
+  'Still being read', '00000000-0000-0000-0000-000000000004/w4.pdf', 'hash-w4', 'shared');
+select nt.login('bbbbbbbb-0000-0000-0000-00000000000b');
+select nt.check_eq((select string_agg(title, ', ' order by title) from public.list_subject_notes('00000000-0000-0000-0000-000000000004')),
+  'Another module, Whole module notes, Whole subject notes',
+  'the pack lists every shared, read note of the subject; not A''s private, taken-down or unread ones');
+select nt.check_eq((select unit_no from public.list_subject_notes('00000000-0000-0000-0000-000000000004') where title = 'Whole module notes'),
+  (select u.unit_no from public.syllabus_units u where u.id = (select unit_id from topic)),
+  'a whole-module note carries its module number');
+select nt.check_eq((select covers || ':' || coalesce(unit_no::text, 'none') from public.list_subject_notes('00000000-0000-0000-0000-000000000004') offset 2 limit 1),
+  'subject:none', 'whole-subject notes come last, with no module');
+select nt.login('aaaaaaaa-0000-0000-0000-00000000000a');
+select nt.check_eq((select count(*) from public.list_subject_notes('00000000-0000-0000-0000-000000000004') where title = 'My scribbles'), 1::bigint,
+  'the uploader sees their own private note in the pack');
+select nt.check_eq((select count(*) from public.list_subject_notes('00000000-0000-0000-0000-000000000004') where title = 'Still being read'), 0::bigint,
+  'a note still being read is not in the pack');
+select nt.login('cccccccc-0000-0000-0000-00000000000c');
+select nt.check_eq((select count(*) from public.list_subject_notes('00000000-0000-0000-0000-000000000004')), 0::bigint,
+  'C (other university) sees nothing in the pack');
+reset role;
 \echo 'All notes sharing checks passed.'
 rollback;
