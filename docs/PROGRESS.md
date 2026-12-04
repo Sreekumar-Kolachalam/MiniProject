@@ -1061,8 +1061,7 @@ Done (4 Dec):
 - Checked in the browser: new student signs up with USN + SGPA 5.5 → both saved; Grades shows
   5.5 and asks for credits; saving Grades keeps it; the form shows both again. (The plan change
   is covered by tests; the AI service wasn't run locally.)
-- Live: needs migration 24 (pending the user's OK). Until then sign-up still works, but the USN
-  and SGPA can't be saved ("Saved, but your USN or SGPA could not be saved").
+- Live: migration 24 applied on 2026-12-04 together with 25 (user approved); see #21.
 
 ### Change request #21: teacher finds a student by USN (4 Dec, user said "build 21")
 Plan:
@@ -1084,4 +1083,6 @@ Done (4 Dec):
 - SQL: teachers.sql +7 USN checks; all 14 suites + job lock pass. Web 341 (+6), lint, typecheck, build.
 - Checked in the browser as a local teacher: Asha (shares, 1RY22CS045) listed with her USN; Ravi
   (doesn't share) not listed; searching Ravi's exact USN finds nothing; "cs045" finds Asha.
-- Live: needs migrations 24 and 25 (pending the user's OK).
+- Live: migrations 24 and 25 applied on 2026-12-04 (user approved): `student_usns` has RLS on,
+  anon can't read it, policies "own" and "teachers read students who share progress";
+  `past_semesters.credits` is optional. No USNs saved yet.
