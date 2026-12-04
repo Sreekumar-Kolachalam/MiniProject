@@ -14,7 +14,7 @@ describe("SiteHeader", () => {
     render(<SiteHeader />);
     const nav = screen.getByRole("navigation", { name: "Main" });
     const links = within(nav).getAllByRole("link").map((l) => l.textContent);
-    expect(links).toEqual(["Study for exam", "AI Tutor", "Progress", "Announcements", "Search", "Ask the college"]);
+    expect(links).toEqual(["Study for exam", "AI Tutor", "Progress", "Announcements", "Search", "Uploads", "Ask the college"]);
     expect(within(nav).getByRole("link", { name: "Study for exam" }).getAttribute("aria-current")).toBe("page");
     expect(within(nav).getByRole("link", { name: "Search" }).getAttribute("aria-current")).toBeNull();
     expect(screen.getByRole("button", { name: /Switch to the/ })).toBeTruthy();

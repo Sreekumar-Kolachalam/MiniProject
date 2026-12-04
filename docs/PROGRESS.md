@@ -1101,3 +1101,10 @@ Done (4 Dec):
   calls it after every save ("Saved and searchable.") and once on opening if a document is still
   waiting, so the document already saved gets indexed the next time an admin opens the page.
 - Tests: AI 443 (+3: indexes now, failure marked, admins only), web 328 (+2). Not checked in a browser.
+
+### Uploads page for everyone (4 Dec, user: "another section, it just shows whatever people upload according to time")
+- `/uploads` ("Uploads" in the top menu and as a dashboard tile): shared question papers and notes,
+  newest first, filter All / Notes / Question papers; each with subject, what it covers, who shared
+  it and the date; "View paper" (the rebuilt paper) or "Open" (note file on tap). Read under the
+  existing RLS (shared in the student's university, plus their own; only finished items), so no
+  migration. Web 334 (+8), lint, typecheck, build. Not checked in a browser.
