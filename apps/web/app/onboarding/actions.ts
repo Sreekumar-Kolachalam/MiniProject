@@ -17,7 +17,7 @@ type Client = Awaited<ReturnType<typeof createClient>>;
 
 /**
  * Change request #20: the optional USN (owner-only table; an empty box removes it) and last
- * semester's SGPA (kept with any credits already entered on the Grades page). Never sent to an LLM.
+ * semester's SGPA (used by the study plan). Never sent to an LLM.
  */
 async function saveStudentDetails(supabase: Client, userId: string, input: OnboardingInput): Promise<boolean> {
   const usn = input.usn

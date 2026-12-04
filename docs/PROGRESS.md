@@ -1086,3 +1086,10 @@ Done (4 Dec):
 - Live: migrations 24 and 25 applied on 2026-12-04 (user approved): `student_usns` has RLS on,
   anon can't read it, policies "own" and "teachers read students who share progress";
   `past_semesters.credits` is optional. No USNs saved yet.
+
+### Remove the Grades page (4 Dec, user: "remove SGPA calculator and just ask SGPA during login for making plans")
+- Removed `/grades` (SGPA/CGPA calculator, exam targets), its menu link, `lib/grades.ts` and their
+  tests (the feature is gone, so its tests went with it: web 341 → 326). The sign-up SGPA (#20)
+  stays and still shapes the plan. Database tables are kept as they are (no migration, no data
+  deleted); with no page to enter targets, `grade_entries` gets no new rows and the planner's
+  exam-target factor simply stays at ×1.0. Lint, typecheck, tests, build pass.

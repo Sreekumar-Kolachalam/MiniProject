@@ -1,6 +1,6 @@
 "use client";
 
-import { BookMarked, Calculator, ChevronLeft, LogOut, MessageSquare, School, Settings, ShieldCheck, UserRound } from "lucide-react";
+import { BookMarked, ChevronLeft, LogOut, MessageSquare, School, Settings, ShieldCheck, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
@@ -9,7 +9,6 @@ import { cn } from "@/lib/utils";
 
 /** Account things in one place in the top bar (user request): settings, subjects, college, privacy, feedback, log out. */
 export const ACCOUNT_LINKS = [
-  { href: "/grades", label: "Grades & SGPA", hint: "SGPA, CGPA and what you need in the exam", icon: Calculator },
   { href: "/settings", label: "Settings", hint: "Reminders, AI, account", icon: Settings },
   { href: "/onboarding/subjects", label: "My subjects", hint: "Choose subjects and elective", icon: BookMarked },
   { href: "/onboarding", label: "College, branch & semester", hint: "Change where you study", icon: School },
