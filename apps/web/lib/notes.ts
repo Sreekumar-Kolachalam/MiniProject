@@ -15,7 +15,24 @@ export type NoteCard = {
   by_teacher?: boolean;
   /** What the note covers: this topic, its whole module or the whole subject. */
   covers?: "topic" | "module" | "subject";
+  /** The topic's name, when listing a whole module's notes. */
+  topic_name?: string | null;
 };
+
+export type BrowseChoice = { kind: "topic" | "module"; id: string };
+
+/** The Browse topic box: a topic id, or "module:<id>" for all of a module's notes. */
+export function browseChoice(
+  value: string | string[] | undefined,
+  groups: { unitId: string; topics: { id: string }[] }[],
+): BrowseChoice | null {
+  if (typeof value !== "string") return null;
+  if (value.startsWith("module:")) {
+    const id = value.slice("module:".length);
+    return groups.some((g) => g.unitId === id) ? { kind: "module", id } : null;
+  }
+  return groups.some((g) => g.topics.some((t) => t.id === value)) ? { kind: "topic", id: value } : null;
+}
 
 /** Clicking your current vote again removes it; otherwise it becomes the new vote. */
 export function nextVote(current: number | null, clicked: 1 | -1): 1 | -1 | null {

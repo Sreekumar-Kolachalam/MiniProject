@@ -158,5 +158,20 @@ select nt.login('cccccccc-0000-0000-0000-00000000000c');
 select nt.check_eq((select count(*) from public.list_topic_notes((select id from topic))), 0::bigint,
   'C (other university) still sees no notes');
 reset role;
+-- A whole module's notes: its whole-module notes, every topic note in it (with the topic name)
+-- and whole-subject notes; never another module's, and the same privacy rules.
+select nt.login('aaaaaaaa-0000-0000-0000-00000000000a');
+select nt.check_eq((select string_agg(title || ':' || covers, ', ') from public.list_module_notes((select unit_id from topic)) where covers <> 'topic'),
+  'Whole module notes:module, Whole subject notes:subject', 'module list: module notes first, subject notes last, not another module''s');
+select nt.check_eq((select count(*) from public.list_module_notes((select unit_id from topic))
+                    where covers = 'topic' and topic_name = 'Empirical Estimation Models'), 2::bigint,
+  'module list includes the module''s topic notes, named by topic (A sees both own notes)');
+select nt.login('bbbbbbbb-0000-0000-0000-00000000000b');
+select nt.check_eq((select count(*) from public.list_module_notes((select unit_id from topic)) where covers = 'topic'), 0::bigint,
+  'B does not see A''s private or taken-down topic notes in the module list');
+select nt.login('cccccccc-0000-0000-0000-00000000000c');
+select nt.check_eq((select count(*) from public.list_module_notes((select unit_id from topic))), 0::bigint,
+  'C (other university) sees nothing in the module list');
+reset role;
 \echo 'All notes sharing checks passed.'
 rollback;

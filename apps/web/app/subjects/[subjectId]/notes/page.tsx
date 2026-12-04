@@ -7,7 +7,7 @@ import { BookOpen, Upload } from "lucide-react";
 
 import { buttonVariants } from "@/components/ui/button";
 import { TabLinks } from "@/components/ui/tab-links";
-import type { NoteCard } from "@/lib/notes";
+import { browseChoice, type BrowseChoice, type NoteCard } from "@/lib/notes";
 import { createClient } from "@/lib/supabase/server";
 
 import { NotesList } from "./notes-list";
@@ -24,6 +24,15 @@ export default function NotesPage({ params, searchParams }: PageProps<"/subjects
       </Suspense>
     </main>
   );
+}
+
+/** A topic's notes (with its module's and subject's), or everything for one module. */
+async function browseNotes(supabase: Awaited<ReturnType<typeof createClient>>, choice: BrowseChoice | null): Promise<NoteCard[]> {
+  if (!choice) return [];
+  const { data } = choice.kind === "module"
+    ? await supabase.rpc("list_module_notes", { p_unit_id: choice.id })
+    : await supabase.rpc("list_topic_notes", { p_topic_id: choice.id });
+  return (data ?? []) as NoteCard[];
 }
 
 function tabHref(tab: "browse" | "share", topicId: string): string {
@@ -57,10 +66,13 @@ async function NotesContent({
     title: u.title,
     topics: [...u.syllabus_topics].sort((a, b) => a.name.localeCompare(b.name)),
   }));
-  const allTopics = groups.flatMap((g) => g.topics);
-  const topicId = typeof topicParam === "string" && allTopics.some((t) => t.id === topicParam) ? topicParam : "";
-  const topicName = allTopics.find((t) => t.id === topicId)?.name;
-  const notes = topicId && tab === "browse" ? ((await supabase.rpc("list_topic_notes", { p_topic_id: topicId })).data ?? []) as NoteCard[] : [];
+  const choice = browseChoice(topicParam, groups);
+  const topicId = choice?.kind === "topic" ? choice.id : "";
+  const chosenModule = choice?.kind === "module" ? groups.find((g) => g.unitId === choice.id) : undefined;
+  const heading = chosenModule
+    ? `Module ${chosenModule.unitNo}: all notes`
+    : groups.flatMap((g) => g.topics).find((t) => t.id === topicId)?.name;
+  const notes = await browseNotes(supabase, tab === "browse" ? choice : null);
 
   return (
     <>
@@ -78,14 +90,15 @@ async function NotesContent({
       />
       {tab === "browse" ? (
         <section aria-label="Browse notes" className="flex flex-col gap-4">
-          <p className="text-sm text-muted-foreground">Notes shared by students and teachers, best-voted first. Pick a topic to see its notes and any notes on its whole module or subject.</p>
+          <p className="text-sm text-muted-foreground">Notes shared by students and teachers, best-voted first. Pick a whole module, or one topic (with notes on its module and the subject).</p>
           <form method="get" className="flex flex-wrap items-end gap-2">
             <label className="flex flex-1 flex-col gap-1.5 text-sm">
               <span className="font-medium">Topic</span>
-              <select name="topic" defaultValue={topicId} className="h-10 rounded-lg border border-input bg-background px-3 text-sm">
-                <option value="">Choose a topic…</option>
+              <select name="topic" defaultValue={choice ? (chosenModule ? `module:${chosenModule.unitId}` : topicId) : ""} className="h-10 rounded-lg border border-input bg-background px-3 text-sm">
+                <option value="">Choose a module or topic…</option>
                 {groups.map((g) => (
                   <optgroup key={g.unitNo} label={`Module ${g.unitNo}: ${g.title}`}>
+                    <option value={`module:${g.unitId}`}>{`Module ${g.unitNo}: all notes`}</option>
                     {g.topics.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
                   </optgroup>
                 ))}
@@ -93,17 +106,17 @@ async function NotesContent({
             </label>
             <button type="submit" className={buttonVariants({ size: "lg" })}>Show notes</button>
           </form>
-          {topicId ? (
-            <section aria-label={`Notes for ${topicName}`} className="flex flex-col gap-2">
+          {choice ? (
+            <section aria-label={`Notes for ${heading}`} className="flex flex-col gap-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-semibold">{topicName}</h2>
-                <Link href={tabHref("share", topicId)} className="text-sm underline">Share notes for this topic</Link>
+                <h2 className="font-semibold">{heading}</h2>
+                <Link href={tabHref("share", topicId)} className="text-sm underline">{chosenModule ? "Share notes for this module" : "Share notes for this topic"}</Link>
               </div>
-              <NotesList key={topicId} notes={notes} />
+              <NotesList key={choice.id} notes={notes} />
             </section>
           ) : (
             <div className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">
-              Choose a topic above to see its notes.
+              Choose a module or a topic above to see its notes.
             </div>
           )}
         </section>

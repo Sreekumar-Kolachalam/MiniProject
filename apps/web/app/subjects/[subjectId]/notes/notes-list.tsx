@@ -80,6 +80,7 @@ export function NotesList({ notes: initial, actions = defaultActions }: { notes:
                 {n.title}
               </button>
               {n.by_teacher && <TeacherBadge className="self-start" />}
+              {n.covers === "topic" && n.topic_name && <span className="text-xs text-muted-foreground">Topic: {n.topic_name}</span>}
               {(n.covers === "module" || n.covers === "subject") && (
                 <span className="self-start rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium">
                   {n.covers === "module" ? "Whole module" : "Whole subject"}

@@ -71,4 +71,9 @@ describe("NotesList", () => {
     expect(screen.getByText("Whole subject")).toBeTruthy();
     expect(screen.getAllByText(/^Whole /)).toHaveLength(2);
   });
+
+  it("names the topic of a topic note when showing a whole module", () => {
+    render(<NotesList notes={[note({ covers: "topic", topic_name: "Scrum" })]} actions={actions()} />);
+    expect(screen.getByText("Topic: Scrum")).toBeTruthy();
+  });
 });

@@ -950,3 +950,17 @@ Cause: live has no background worker, so the `ingest_note` job never ran and onl
 are listed. Fix: `POST /notes` now reads the note right after answering (FastAPI background
 task, same pattern as #22); uploading a stuck note again (duplicate) reads it too; a note being
 read or already done is left alone; a failure marks the note failed. AI tests 431, ruff clean.
+
+### Browse notes by module (4 Dec, user: "include Modules in topic box")
+Plan:
+1. Migration 22: `list_module_notes(unit)`: the module's whole-module notes, every topic note in
+   it (with the topic's name) and whole-subject notes; same visibility rules as `list_topic_notes`.
+2. Browse topic box: each module group starts with "Module N: all notes" (value `module:<id>`).
+3. Notes list shows the topic name on topic notes in the module view.
+4. Tests: SQL `notes_sharing.sql` (module list: own module only, private/other-university hidden),
+   Vitest (choice parsing, topic label).
+Done (4 Dec):
+- Migration 22 `list_module_notes`; Browse topic box has "Module N: all notes" per module; topic
+  notes in that view say "Topic: …". All 14 SQL suites + job lock pass; web 301, lint, typecheck,
+  build. Checked in the browser: Module 3 view lists the whole-module note, then a topic note.
+- Live: needs migration 22 applied (pending the user's OK).

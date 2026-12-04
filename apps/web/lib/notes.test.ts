@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { nextVote, noteFormSchema, scoreAfter } from "./notes";
+import { browseChoice, nextVote, noteFormSchema, scoreAfter } from "./notes";
 
 describe("votes", () => {
   it("toggles a vote off when clicked again", () => {
@@ -33,5 +33,19 @@ describe("noteFormSchema", () => {
   it("needs no topic for notes on a whole module or the whole subject", () => {
     expect(noteFormSchema.safeParse({ title: "Module 2 notes", unitId, topicId: "", copyright: true }).success).toBe(true);
     expect(noteFormSchema.safeParse({ title: "All modules", unitId: "all", topicId: "", copyright: true }).success).toBe(true);
+  });
+});
+
+describe("browseChoice", () => {
+  const groups = [{ unitId: "u1", topics: [{ id: "t1" }, { id: "t2" }] }];
+  it("reads a topic or a whole module from the topic box", () => {
+    expect(browseChoice("t2", groups)).toEqual({ kind: "topic", id: "t2" });
+    expect(browseChoice("module:u1", groups)).toEqual({ kind: "module", id: "u1" });
+  });
+  it("ignores anything that is not in this subject", () => {
+    expect(browseChoice("module:u9", groups)).toBeNull();
+    expect(browseChoice("t9", groups)).toBeNull();
+    expect(browseChoice(undefined, groups)).toBeNull();
+    expect(browseChoice(["t1"], groups)).toBeNull();
   });
 });
