@@ -158,16 +158,37 @@ async def ingest_note(job: dict[str, Any], supabase: Supabase) -> None:
 
 
 async def process_note(note_id: str, supabase: Supabase) -> None:
-    """Read a note that is waiting (or failed before); a note being read or done is left alone."""
-    rows = await supabase.select_as_service("notes", {"id": f"eq.{note_id}", "select": "status"})
-    if not rows or rows[0].get("status", "queued") in ("processing", "done"):
+    """Read a waiting (or failed) note, then index a PDF's pages by topic (so browsing a topic
+    can open it at the right page). Work already done or under way is not repeated."""
+    rows = await supabase.select_as_service(
+        "notes", {"id": f"eq.{note_id}", "select": "status,pages_status,file_path"}
+    )
+    if not rows:
         return
-    job = {"target_id": note_id}
+    note, job = rows[0], {"target_id": note_id}
+    if note.get("status", "queued") not in ("processing", "done"):
+        try:
+            await ingest_note(job, supabase)
+        except Exception as exc:  # noqa: BLE001 - recorded on the note; the upload succeeded
+            log.exception("reading note %s failed", note_id)
+            await ingest_note_gave_up(job, str(exc), supabase)
+            return
+    if note["file_path"].endswith(".pdf") and note.get("pages_status", "none") in (
+        "none",
+        "failed",
+    ):
+        await _index_pages(job, supabase)
+
+
+async def _index_pages(job: dict[str, Any], supabase: Supabase) -> None:
+    # Imported here: note_pages imports this module.
+    from . import note_pages
+
     try:
-        await ingest_note(job, supabase)
-    except Exception as exc:  # noqa: BLE001 - recorded on the note; the upload already succeeded
-        log.exception("reading note %s failed", note_id)
-        await ingest_note_gave_up(job, str(exc), supabase)
+        await note_pages.index_note_pages(job, supabase)
+    except Exception as exc:  # noqa: BLE001 - the note still shows; it just opens at page 1
+        log.exception("indexing the pages of note %s failed", job["target_id"])
+        await note_pages.index_note_pages_gave_up(job, str(exc), supabase)
 
 
 async def ingest_note_gave_up(job: dict[str, Any], error: str, supabase: Supabase) -> None:

@@ -76,4 +76,24 @@ describe("NotesList", () => {
     render(<NotesList notes={[note({ covers: "topic", topic_name: "Scrum" })]} actions={actions()} />);
     expect(screen.getByText("Topic: Scrum")).toBeTruthy();
   });
+
+  it("opens a module PDF at the chosen topic's page", async () => {
+    const opened = vi.spyOn(window, "open").mockReturnValue(null);
+    const a = { ...actions(), open: vi.fn().mockResolvedValue("https://files/n.pdf?token=x") };
+    render(<NotesList notes={[note({ covers: "module", topic_page: 12 })]} actions={a} />);
+    expect(screen.getByText("Opens at page 12, where this topic starts")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "COCOMO summary" }));
+    await waitFor(() => expect(opened).toHaveBeenCalledWith("https://files/n.pdf?token=x#page=12", "_blank", "noopener"));
+    opened.mockRestore();
+  });
+
+  it("opens other notes at the start", async () => {
+    const opened = vi.spyOn(window, "open").mockReturnValue(null);
+    const a = { ...actions(), open: vi.fn().mockResolvedValue("https://files/n.pdf") };
+    render(<NotesList notes={[note({ covers: "module", topic_page: null })]} actions={a} />);
+    expect(screen.queryByText(/Opens at page/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "COCOMO summary" }));
+    await waitFor(() => expect(opened).toHaveBeenCalledWith("https://files/n.pdf", "_blank", "noopener"));
+    opened.mockRestore();
+  });
 });

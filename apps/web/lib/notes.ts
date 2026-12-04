@@ -15,6 +15,8 @@ export type NoteCard = {
   by_teacher?: boolean;
   /** What the note covers: this topic, its whole module or the whole subject. */
   covers?: "topic" | "module" | "subject";
+  /** Where the chosen topic starts in a module or subject PDF (null: open at the start). */
+  topic_page?: number | null;
   /** The topic's name, when listing a whole module's notes. */
   topic_name?: string | null;
 };

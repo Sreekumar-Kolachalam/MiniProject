@@ -5,6 +5,7 @@ import { useState } from "react";
 import { TeacherBadge } from "@/components/teacher-badge";
 import { Button } from "@/components/ui/button";
 import { nextVote, REPORT_REASONS, scoreAfter, type NoteCard } from "@/lib/notes";
+import { pageHref } from "@/lib/plan-notes";
 import { createClient } from "@/lib/supabase/client";
 
 type Actions = {
@@ -57,7 +58,7 @@ export function NotesList({ notes: initial, actions = defaultActions }: { notes:
 
   async function open(note: NoteCard) {
     const url = await actions.open(note.file_path);
-    if (url) window.open(url, "_blank", "noopener");
+    if (url) window.open(note.topic_page ? pageHref(url, note.topic_page) : url, "_blank", "noopener");
     else setMessage("Couldn't open that file.");
   }
 
@@ -80,6 +81,7 @@ export function NotesList({ notes: initial, actions = defaultActions }: { notes:
                 {n.title}
               </button>
               {n.by_teacher && <TeacherBadge className="self-start" />}
+              {n.topic_page ? <span className="text-xs text-muted-foreground">Opens at page {n.topic_page}, where this topic starts</span> : null}
               {n.covers === "topic" && n.topic_name && <span className="text-xs text-muted-foreground">Topic: {n.topic_name}</span>}
               {(n.covers === "module" || n.covers === "subject") && (
                 <span className="self-start rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium">

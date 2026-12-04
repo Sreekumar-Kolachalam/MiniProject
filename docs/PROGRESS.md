@@ -964,3 +964,22 @@ Done (4 Dec):
   notes in that view say "Topic: …". All 14 SQL suites + job lock pass; web 301, lint, typecheck,
   build. Checked in the browser: Module 3 view lists the whole-module note, then a topic note.
 - Live: needs migration 22 applied (pending the user's OK).
+
+### Open a PDF at the chosen topic's page (4 Dec, user: "if the student selects a specific topic … in the pdf it should open that topics page")
+Plan:
+1. AI service: after an upload is read, a PDF also gets its page index (same `index_note_pages`
+   as #22), so every PDF knows which pages cover which topic. A note read before but never
+   indexed is indexed when uploaded again.
+2. Migration 22 (not live yet, so folded in): `list_topic_notes` also returns `topic_page`: the
+   first page of that topic in a module/subject PDF (the student's own page fix wins).
+3. Browse: opening such a note goes to `#page=N` and the card says "Opens at page N".
+4. Tests: pytest (index after upload; images not; failure recorded), SQL (topic_page, fix wins,
+   other students' fixes don't count), Vitest (link and label).
+Done (4 Dec):
+- Uploads of PDFs are indexed by page right after reading (no worker); migration 22 now also
+  gives `list_topic_notes.topic_page`; Browse says "Opens at page N, where this topic starts" and
+  opens `#page=N`. AI 435, all 14 SQL suites + job lock, web 303, lint, typecheck, build.
+- Checked in the browser with a 4-page Module 3 PDF (own text), no worker: pages tagged What is
+  Agility / cost of change / XP / XP; under "Extreme Programming (XP)" it opens at page 3.
+- Live: migration 22 (module list + topic page) still to apply (pending the user's OK). The
+  "BCS501 MOD-1" note on live was read before indexing existed: uploading it once more indexes it.

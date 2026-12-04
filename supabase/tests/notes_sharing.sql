@@ -151,6 +151,7 @@ create temp table wide as
      order by u.unit_no limit 1), null,
     'Another module', '00000000-0000-0000-0000-000000000004/w3.pdf', 'hash-w3', 'shared');
 update public.notes set status = 'done' where id in (select note_id from wide);
+grant select on wide to authenticated;
 select nt.login('bbbbbbbb-0000-0000-0000-00000000000b');
 select nt.check_eq((select string_agg(title || ':' || covers, ', ') from public.list_topic_notes((select id from topic))),
   'Whole module notes:module, Whole subject notes:subject', 'a topic lists its module''s and subject''s notes, not another module''s');
@@ -172,6 +173,28 @@ select nt.check_eq((select count(*) from public.list_module_notes((select unit_i
 select nt.login('cccccccc-0000-0000-0000-00000000000c');
 select nt.check_eq((select count(*) from public.list_module_notes((select unit_id from topic))), 0::bigint,
   'C (other university) sees nothing in the module list');
+reset role;
+-- A whole-module PDF opens at the chosen topic's first page (from the page index); a student's
+-- own page fix wins for them only; topic notes have no page.
+insert into public.note_pages (note_id, page_no, topic_id, text) values
+  ((select note_id from wide where kind = 'module'), 1, null, 'intro'),
+  ((select note_id from wide where kind = 'module'), 3, (select id from topic), 'cocomo'),
+  ((select note_id from wide where kind = 'module'), 4, (select id from topic), 'cocomo ii');
+select nt.login('bbbbbbbb-0000-0000-0000-00000000000b');
+select nt.check_eq((select topic_page from public.list_topic_notes((select id from topic)) where covers = 'module'), 3,
+  'a module PDF opens at the topic''s first page');
+select nt.check_eq((select topic_page from public.list_topic_notes((select id from topic)) where covers = 'subject'), null::integer,
+  'a PDF with no pages for the topic opens at the start');
+select nt.login('aaaaaaaa-0000-0000-0000-00000000000a');
+insert into public.plan_note_fixes (note_id, topic_id, pages)
+  values ((select note_id from wide where kind = 'module'), (select id from topic), '{7,8}');
+select nt.check_eq((select topic_page from public.list_topic_notes((select id from topic)) where covers = 'module'), 7,
+  'the student''s own page fix wins');
+select nt.check_eq((select count(*) from public.list_topic_notes((select id from topic)) where covers = 'topic' and topic_page is not null), 0::bigint,
+  'a note for just this topic opens at the start');
+select nt.login('bbbbbbbb-0000-0000-0000-00000000000b');
+select nt.check_eq((select topic_page from public.list_topic_notes((select id from topic)) where covers = 'module'), 3,
+  'another student''s page fix does not change mine');
 reset role;
 \echo 'All notes sharing checks passed.'
 rollback;

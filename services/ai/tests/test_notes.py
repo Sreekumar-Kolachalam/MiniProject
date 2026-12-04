@@ -148,17 +148,33 @@ STUCK = "77777777-7777-7777-7777-777777777777"
 
 
 def note_statuses(fake: FakeSupabase) -> list[str]:
-    return [values["status"] for table, _, values in fake.patches if table == "notes"]
+    return [
+        values["status"]
+        for table, _, values in fake.patches
+        if table == "notes" and "status" in values
+    ]
 
 
-def test_an_upload_is_processed_straight_away(make_client, fake, monkeypatch: pytest.MonkeyPatch):
+@pytest.fixture
+def indexed(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Page indexing (tested in test_note_pages.py) replaced by a recorder."""
+    calls: list[str] = []
+
+    async def index(job: dict, supabase: Supabase) -> None:
+        calls.append(job["target_id"])
+
+    monkeypatch.setattr("app.note_pages.index_note_pages", index)
+    return calls
+
+
+def test_an_upload_is_processed_straight_away(make_client, fake, monkeypatch, indexed):
     monkeypatch.setattr("app.notes.default_embedder", lambda: None)
     path = upload(fake, REAL_PDF.read_bytes())
     assert make_client(fake).post("/notes", json=body(path), headers=AUTH).status_code == 201
     assert note_statuses(fake) == ["processing", "done"]
 
 
-def test_uploading_a_stuck_note_again_processes_it(make_client, fake, monkeypatch):
+def test_uploading_a_stuck_note_again_processes_it(make_client, fake, monkeypatch, indexed):
     monkeypatch.setattr("app.notes.default_embedder", lambda: None)
     path = upload(fake, REAL_PDF.read_bytes())
     fake.notes[STUCK] = {
@@ -186,7 +202,7 @@ def test_a_note_already_processed_is_not_redone(make_client, fake):
     assert note_statuses(fake) == []
 
 
-def test_a_note_that_cannot_be_read_is_marked_failed(make_client, fake, monkeypatch):
+def test_a_note_that_cannot_be_read_is_marked_failed(make_client, fake, monkeypatch, indexed):
     async def broken(job: dict, supabase: Supabase) -> None:
         raise RuntimeError("unreadable")
 
@@ -194,4 +210,49 @@ def test_a_note_that_cannot_be_read_is_marked_failed(make_client, fake, monkeypa
     assert (
         make_client(fake).post("/notes", json=body(upload(fake)), headers=AUTH).status_code == 201
     )
-    assert note_statuses(fake) == ["failed"]
+    assert note_statuses(fake) == ["failed"] and indexed == []
+
+
+def test_a_pdf_upload_is_also_indexed_by_page(make_client, fake, monkeypatch, indexed):
+    monkeypatch.setattr("app.notes.default_embedder", lambda: None)
+    response = make_client(fake).post(
+        "/notes", json=body(upload(fake, REAL_PDF.read_bytes())), headers=AUTH
+    )
+    assert indexed == [response.json()["note_id"]]
+
+
+def test_an_image_upload_is_not_indexed_by_page(make_client, fake, monkeypatch, indexed):
+    monkeypatch.setattr("app.notes.default_embedder", lambda: None)
+    data = b"\x89PNG\r\n\x1a\n" + b"0" * 64
+    path = f"{SUBJECT_ID}/{sha256_hex(data)}.png"
+    fake.objects[path] = data
+    assert make_client(fake).post("/notes", json=body(path), headers=AUTH).status_code == 201
+    assert indexed == []
+
+
+def test_a_note_read_before_but_never_indexed_is_indexed_when_uploaded_again(
+    make_client, fake, indexed
+):
+    path = upload(fake, REAL_PDF.read_bytes())
+    fake.notes[STUCK] = {
+        "id": STUCK,
+        "title": "Old",
+        "file_path": path,
+        "file_hash": path[37:-4],
+        "status": "done",
+        "pages_status": "none",
+    }
+    make_client(fake).post("/notes", json=body(path), headers=AUTH)
+    assert note_statuses(fake) == [] and indexed == [STUCK]
+
+
+def test_a_page_index_failure_is_recorded_and_the_note_still_shows(make_client, fake, monkeypatch):
+    monkeypatch.setattr("app.notes.default_embedder", lambda: None)
+
+    async def broken(job: dict, supabase: Supabase) -> None:
+        raise RuntimeError("bad pages")
+
+    monkeypatch.setattr("app.note_pages.index_note_pages", broken)
+    make_client(fake).post("/notes", json=body(upload(fake, REAL_PDF.read_bytes())), headers=AUTH)
+    pages = [v["pages_status"] for t, _, v in fake.patches if t == "notes" and "pages_status" in v]
+    assert note_statuses(fake) == ["processing", "done"] and pages == ["failed"]
