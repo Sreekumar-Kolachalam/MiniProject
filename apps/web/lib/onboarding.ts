@@ -27,6 +27,14 @@ export const SEMESTERS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
 export const ACCOUNT_TYPES = ["student", "teacher"] as const;
 export type AccountType = (typeof ACCOUNT_TYPES)[number];
 
+/** A VTU USN, e.g. 1RY22CS045: region, college, year, branch, roll number (#20). */
+export const USN_PATTERN = /^[1-4][A-Z]{2}[0-9]{2}[A-Z]{2,3}[0-9]{3}$/;
+
+/** "1ry 22 cs 045" -> "1RY22CS045". */
+export function normaliseUsn(raw: string): string {
+  return raw.replace(/\s+/g, "").toUpperCase();
+}
+
 export const onboardingSchema = z.object({
   /** "teacher" asks an admin to approve a teacher account (change request #17). */
   accountType: z.enum(ACCOUNT_TYPES, { error: "Choose student or teacher" }).default("student"),
@@ -38,9 +46,22 @@ export const onboardingSchema = z.object({
     .int()
     .min(1, "Choose your semester")
     .max(8, "Choose your semester"),
+  /** Optional (#20); students only. Personal data: owner-only table, never sent to an LLM. */
+  usn: z
+    .string()
+    .default("")
+    .transform(normaliseUsn)
+    .refine((v) => v === "" || USN_PATTERN.test(v), "That isn't a VTU USN. It looks like 1RY22CS045."),
+  /** Optional (#20): last semester's SGPA, from semester 2 on. */
+  prevSgpa: z
+    .string()
+    .trim()
+    .default("")
+    .refine((v) => v === "" || (/^\d{1,2}(\.\d{1,2})?$/.test(v) && Number(v) <= 10), "SGPA is a number from 0 to 10, like 7.85.")
+    .transform((v) => (v === "" ? null : Number(v))),
 });
 
-export type OnboardingInput = z.infer<typeof onboardingSchema>;
+export type OnboardingInput = z.output<typeof onboardingSchema>;
 export type OnboardingField = keyof OnboardingInput;
 export type FieldErrors = Partial<Record<OnboardingField, string>>;
 

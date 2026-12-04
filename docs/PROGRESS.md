@@ -1031,3 +1031,35 @@ Done (4 Dec):
 - #20 and #21 not built (user: "build 19 for now").
 - Live: migration 23 applied on 2026-12-04 (user approved): `list_subject_notes` exists; students
   can run it, anon cannot. The pack now shows notes and papers on live.
+
+### Change request #20: USN and previous SGPA at sign-up (4 Dec, user said "20 now")
+Plan:
+1. Migration 24: `student_usns` (one USN per account, VTU format e.g. 1RY22CS045, stored in
+   capitals). Not on `profiles`, because classmates at the same college can read that table:
+   owner-only RLS, rate-limited. `past_semesters.credits` may be empty, because the SGPA
+   typed at sign-up has no credits yet (the Grades page asks for them; CGPA counts a semester
+   only once it has credits).
+2. Sign-up step 1 (students only): "USN (optional)" and "Last semester's SGPA (optional)", from
+   semester 2. Saved to `student_usns` and to `past_semesters` (semester − 1, keeping any credits
+   already there). Clearing the USN removes it.
+3. Grades page keeps a sign-up SGPA without credits instead of dropping it, and asks for the credits.
+4. Planner (formula, no AI): the latest earlier SGPA sets time per topic between ×0.9
+   (SGPA ≥ 9.5) and ×1.2 (SGPA ≤ 3.5), 1.0 at 7.5. Below 6, revisions come back sooner (the
+   "starting" spacing). The reason is shown in the task.
+5. USN is never sent to the AI service or an LLM. Tests: SQL `student_details.sql` (two-user:
+   own only, wrong format refused, can't write for someone else), pytest (factor, revisions,
+   loading), Vitest (validation, form, save).
+Done (4 Dec):
+- Migration 24: `student_usns` (owner-only, VTU format, rate-limited); `past_semesters.credits`
+  may be empty. Sign-up step 1 asks students for an optional USN ("1ry22 cs045" is saved as
+  1RY22CS045) and, from semester 2, the previous semester's SGPA. Revisiting the form shows
+  both. Grades page keeps an SGPA without credits and asks for them. Planner: ×0.9–×1.2 time,
+  earlier revisions below SGPA 6, with the reason shown. Decision 0020.
+- SQL: new `student_details.sql` (11 checks: a classmate sees the profile but not the USN or
+  SGPA, can't change or delete it; wrong format refused; anon blocked); all 14 suites + job lock
+  pass. AI 440 (+5), ruff clean. Web 335 (+10), lint, typecheck, build.
+- Checked in the browser: new student signs up with USN + SGPA 5.5 → both saved; Grades shows
+  5.5 and asks for credits; saving Grades keeps it; the form shows both again. (The plan change
+  is covered by tests; the AI service wasn't run locally.)
+- Live: needs migration 24 (pending the user's OK). Until then sign-up still works, but the USN
+  and SGPA can't be saved ("Saved, but your USN or SGPA could not be saved").

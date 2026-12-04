@@ -65,8 +65,8 @@ async function Grades() {
     ...subjects.map((s) => fill({ key: s.id, code: s.code, name: s.name, credits: creditOf.get(s.id) ?? 0, cieOnly: false })),
     ...(OTHER_COURSES[semester] ?? []).map((c) => fill({ key: c.code, code: c.code, name: c.name, credits: c.credits, cieOnly: c.cieOnly })),
   ];
-  const earlier = ((past ?? []) as { semester: number; sgpa: number; credits: number }[]).map(
-    (p): Past => ({ semester: p.semester, sgpa: Number(p.sgpa), credits: p.credits }),
+  const earlier = ((past ?? []) as { semester: number; sgpa: number; credits: number | null }[]).map(
+    (p): Past => ({ semester: p.semester, sgpa: Number(p.sgpa), credits: p.credits ?? 0 }),
   );
   if (!entries.length) {
     return <p className="text-sm text-muted-foreground">Choose your subjects first (account menu → My subjects).</p>;

@@ -35,6 +35,8 @@ export function OnboardingForm({ options, initial, action }: Props) {
     collegeId: initial?.collegeId ?? "",
     branch: initial?.branch ?? "",
     semester: initial?.semester ?? "",
+    usn: initial?.usn ?? "",
+    prevSgpa: initial?.prevSgpa ?? "",
   });
   const [clientErrors, setClientErrors] = useState<FieldErrors>({});
   const errors = { ...state.errors, ...clientErrors };
@@ -57,7 +59,13 @@ export function OnboardingForm({ options, initial, action }: Props) {
   }
 
   function checkBeforeSubmit(event: FormEvent<HTMLFormElement>) {
-    const result = validateOnboarding(values);
+    // Hidden fields (a teacher's USN, the SGPA in semester 1) are not sent, so don't check them.
+    const student = values.accountType === "student";
+    const result = validateOnboarding({
+      ...values,
+      usn: student ? values.usn : "",
+      prevSgpa: student && semester > 1 ? values.prevSgpa : "",
+    });
     if (!result.ok) {
       event.preventDefault();
       setClientErrors(result.errors);
@@ -185,6 +193,40 @@ export function OnboardingForm({ options, initial, action }: Props) {
         <p className="text-sm text-muted-foreground">
           We don&apos;t have subjects for this semester yet. You can still continue.
         </p>
+      )}
+
+      {values.accountType === "student" && (
+        <fieldset className="flex flex-col gap-3 rounded-lg border p-3">
+          <legend className="px-1 text-sm font-medium">Optional, you can skip these</legend>
+          <Field id="usn" label="USN" error={errors.usn}>
+            <input
+              id="usn"
+              name="usn"
+              autoComplete="off"
+              placeholder="e.g. 1RY22CS045"
+              className={`${selectClass} uppercase placeholder:normal-case`}
+              value={values.usn}
+              aria-invalid={Boolean(errors.usn)}
+              onChange={(e) => change("usn", e.target.value)}
+            />
+            <p className="text-xs text-muted-foreground">Only you can see it. It is never sent to an AI.</p>
+          </Field>
+          {semester > 1 && (
+            <Field id="prevSgpa" label={`Semester ${semester - 1} SGPA`} error={errors.prevSgpa}>
+              <input
+                id="prevSgpa"
+                name="prevSgpa"
+                inputMode="decimal"
+                placeholder="e.g. 7.85"
+                className={selectClass}
+                value={values.prevSgpa}
+                aria-invalid={Boolean(errors.prevSgpa)}
+                onChange={(e) => change("prevSgpa", e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">Shapes your study plan: a lower SGPA gets more time and revision, a higher one a lighter plan.</p>
+            </Field>
+          )}
+        </fieldset>
       )}
 
       {state.message && (

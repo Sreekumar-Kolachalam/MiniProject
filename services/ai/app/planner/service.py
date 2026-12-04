@@ -30,6 +30,7 @@ def subject_input(
     difficulty: dict[str, float] | None = None,
     history: TaskHistory | None = None,
     need: ExamNeed | None = None,
+    past_sgpa: float | None = None,
 ) -> SubjectInput:
     last_n = min(LAST_N, analysis.get("basis", {}).get("papers", 0))
     topics = [
@@ -66,6 +67,7 @@ def subject_input(
         studied_on=history.studied_on if history else {},
         revised=history.revised if history else set(),
         exam_need=need,
+        past_sgpa=past_sgpa,
     )
 
 
@@ -103,6 +105,22 @@ async def load_exam_needs(supabase: Supabase, token: str) -> dict[str, ExamNeed]
     return needs
 
 
+async def load_past_sgpa(supabase: Supabase, token: str) -> float | None:
+    """The SGPA of the student's latest earlier semester (#20; own rows only), or None.
+
+    Like grade targets, it only adjusts time, so if it can't be read the plan is made without it.
+    """
+    try:
+        rows = await supabase.select_as_user(
+            token,
+            "past_semesters",
+            {"select": "semester,sgpa", "order": "semester.desc", "limit": "1"},
+        )
+    except SupabaseError:
+        return None
+    return float(rows[0]["sgpa"]) if rows else None
+
+
 async def gather_inputs(
     supabase: Supabase, token: str, user_id: str, history: dict[str, TaskHistory]
 ) -> list[SubjectInput]:
@@ -113,6 +131,7 @@ async def gather_inputs(
     confidence = {r["topic_id"]: r["score"] for r in rows}
     profile = await load_profile(supabase, token, confidence)
     needs = await load_exam_needs(supabase, token)
+    past_sgpa = await load_past_sgpa(supabase, token)
     inputs = []
     for exam in exams:
         sid = exam["subject_id"]
@@ -131,6 +150,7 @@ async def gather_inputs(
                 difficulty=await load_difficulty(supabase, token, sid),
                 history=history.get(sid),
                 need=needs.get(sid),
+                past_sgpa=past_sgpa,
             )
         )
     return inputs

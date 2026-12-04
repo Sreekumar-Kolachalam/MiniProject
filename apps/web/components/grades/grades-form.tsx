@@ -46,7 +46,11 @@ export function GradesForm({
   const [busy, setBusy] = useState(false);
 
   const now = sgpa(entries);
-  const filledPast = past.filter((p) => p.sgpa > 0 && p.credits > 0);
+  // Saved: every semester with an SGPA (one typed at sign-up may have no credits yet, #20).
+  // The CGPA counts only semesters with credits.
+  const savedPast = past.filter((p) => p.sgpa > 0);
+  const filledPast = savedPast.filter((p) => p.credits > 0);
+  const needCredits = savedPast.filter((p) => p.credits <= 0).map((p) => p.semester);
   const overall = cgpa(filledPast, now);
   const targetValue = num(target, 10);
   const plan = targetValue ? planForSgpa(entries, targetValue) : null;
@@ -56,7 +60,7 @@ export function GradesForm({
 
   async function onSave() {
     setBusy(true);
-    const ok = await save(semester, entries, filledPast);
+    const ok = await save(semester, entries, savedPast);
     setBusy(false);
     setStatus(ok ? "Saved. Only you can see your marks." : "Couldn't save. Try again.");
   }
@@ -180,6 +184,11 @@ export function GradesForm({
               </div>
             ))}
           </div>
+          {needCredits.length > 0 && (
+            <p className="text-xs text-muted-foreground">
+              Add the credits for semester {needCredits.join(", ")} to count {needCredits.length === 1 ? "it" : "them"} in your CGPA.
+            </p>
+          )}
         </section>
       )}
 

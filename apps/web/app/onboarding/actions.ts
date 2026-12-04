@@ -8,9 +8,35 @@ import {
   choicesConsistent,
   validateOnboarding,
   type FieldErrors,
+  type OnboardingInput,
   type OnboardingOptions,
 } from "@/lib/onboarding";
 import { createClient } from "@/lib/supabase/server";
+
+type Client = Awaited<ReturnType<typeof createClient>>;
+
+/**
+ * Change request #20: the optional USN (owner-only table; an empty box removes it) and last
+ * semester's SGPA (kept with any credits already entered on the Grades page). Never sent to an LLM.
+ */
+async function saveStudentDetails(supabase: Client, userId: string, input: OnboardingInput): Promise<boolean> {
+  const usn = input.usn
+    ? await supabase.from("student_usns").upsert({ user_id: userId, usn: input.usn }, { onConflict: "user_id" })
+    : await supabase.from("student_usns").delete().eq("user_id", userId);
+  if (usn.error) return false;
+  if (input.prevSgpa === null || input.semester < 2) return true;
+  const semester = input.semester - 1;
+  const { data: existing } = await supabase
+    .from("past_semesters")
+    .select("semester")
+    .eq("user_id", userId)
+    .eq("semester", semester)
+    .maybeSingle();
+  const sgpa = existing
+    ? await supabase.from("past_semesters").update({ sgpa: input.prevSgpa }).eq("user_id", userId).eq("semester", semester)
+    : await supabase.from("past_semesters").insert({ user_id: userId, semester, sgpa: input.prevSgpa });
+  return !sgpa.error;
+}
 
 export type OnboardingState = { errors?: FieldErrors; message?: string };
 
@@ -63,6 +89,11 @@ export async function saveOnboarding(
     if (requestError) return { message: "Saved, but the teacher request could not be sent. Try again." };
   } else if (input.accountType === "student" && request && request.status !== "approved") {
     await supabase.from("teacher_requests").delete().eq("user_id", userId);
+  }
+
+  if (input.accountType === "student") {
+    const saved = await saveStudentDetails(supabase, userId, input);
+    if (!saved) return { message: "Saved, but your USN or SGPA could not be saved. Try again." };
   }
 
   await capture("onboarding_done", userId, { semester: input.semester });

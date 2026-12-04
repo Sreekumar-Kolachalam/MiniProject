@@ -71,6 +71,8 @@ describe("OnboardingForm", () => {
       collegeId: COLLEGE,
       branch: "CSE",
       semester: "5",
+      usn: "",
+      prevSgpa: "",
     });
   });
 
@@ -87,6 +89,40 @@ describe("OnboardingForm", () => {
     await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
     const formData = (action.mock.calls[0] as unknown[])[1] as FormData;
     expect(formData.get("accountType")).toBe("teacher");
+  });
+
+  it("asks a student for an optional USN and last semester's SGPA (change request #20)", async () => {
+    const action = vi.fn(async () => ({}));
+    const initial = { universityId: VTU, collegeId: COLLEGE, branch: "CSE", semester: "5" };
+    render(<OnboardingForm options={options} action={action} initial={initial} />);
+    expect(screen.getByLabelText("Semester 4 SGPA")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("USN"), { target: { value: "1RY22CS" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save and continue" }));
+    expect(screen.getByText("That isn't a VTU USN. It looks like 1RY22CS045.")).toBeTruthy();
+    expect(action).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText("USN"), { target: { value: "1RY22CS045" } });
+    fireEvent.change(screen.getByLabelText("Semester 4 SGPA"), { target: { value: "7.85" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save and continue" }));
+    await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
+    const formData = (action.mock.calls[0] as unknown[])[1] as FormData;
+    expect([formData.get("usn"), formData.get("prevSgpa")]).toEqual(["1RY22CS045", "7.85"]);
+  });
+
+  it("has no SGPA box in semester 1 and no USN or SGPA for teachers", () => {
+    render(<OnboardingForm options={options} action={vi.fn(async () => ({}))} initial={{ semester: "1" }} />);
+    expect(screen.getByLabelText("USN")).toBeTruthy();
+    expect(screen.queryByLabelText(/SGPA/)).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: "Teacher" }));
+    expect(screen.queryByLabelText("USN")).toBeNull();
+  });
+
+  it("a hidden, half-typed USN does not stop a teacher from saving", async () => {
+    const action = vi.fn(async () => ({}));
+    render(<OnboardingForm options={options} action={action} initial={{ universityId: VTU, collegeId: COLLEGE, branch: "CSE", semester: "5", usn: "1RY" }} />);
+    fireEvent.click(screen.getByRole("radio", { name: "Teacher" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save and continue" }));
+    await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
   });
 
   it("shows a server error message", async () => {

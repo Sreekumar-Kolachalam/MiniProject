@@ -45,6 +45,14 @@ describe("GradesForm (change request #18)", () => {
     expect(await screen.findByText("Saved. Only you can see your marks.")).toBeTruthy();
   });
 
+  it("keeps an SGPA from sign-up that has no credits yet, and asks for them (#20)", async () => {
+    const save = vi.fn().mockResolvedValue(true);
+    render(<GradesForm semester={5} initial={[se]} initialPast={[{ semester: 4, sgpa: 7.85, credits: 0 }]} save={save} />);
+    expect(screen.getByText("Add the credits for semester 4 to count it in your CGPA.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(save).toHaveBeenCalledWith(5, [se], [{ semester: 4, sgpa: 7.85, credits: 0 }]));
+  });
+
   it("a target SGPA becomes a grade and exam mark per course", () => {
     render(<GradesForm semester={5} initial={[{ ...se, cie: 40 }]} initialPast={[]} save={vi.fn()} />);
     fireEvent.change(screen.getByLabelText("Target SGPA"), { target: { value: "9" } });

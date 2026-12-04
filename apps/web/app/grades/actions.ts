@@ -19,7 +19,7 @@ const entrySchema = z.object({
 const pastSchema = z.object({
   semester: z.number().int().min(1).max(8),
   sgpa: z.number().min(0).max(10),
-  credits: z.number().int().min(1).max(40),
+  credits: z.number().int().min(0).max(40), // 0: not known yet (an SGPA typed at sign-up, #20)
 });
 
 /**
@@ -62,7 +62,7 @@ export async function saveGrades(semester: number, entries: Entry[], past: Past[
   const removedPast = await supabase.from("past_semesters").delete().eq("user_id", userId);
   if (removedPast.error) return false;
   if (earlier.data.length) {
-    const insertedPast = await supabase.from("past_semesters").insert(earlier.data.map((p) => ({ ...p, user_id: userId })));
+    const insertedPast = await supabase.from("past_semesters").insert(earlier.data.map((p) => ({ ...p, credits: p.credits || null, user_id: userId })));
     if (insertedPast.error) return false;
   }
   return true;

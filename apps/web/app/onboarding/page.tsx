@@ -34,7 +34,7 @@ async function OnboardingLoader() {
   const userId = claims?.claims?.sub;
   if (!userId) redirect("/login?next=/onboarding");
 
-  const [universities, colleges, programs, subjects, profile, request] = await Promise.all([
+  const [universities, colleges, programs, subjects, profile, request, usn, past] = await Promise.all([
     supabase.from("universities").select("id, name, short_name").order("name"),
     supabase.from("colleges").select("id, university_id, name").order("name"),
     supabase.from("programs").select("id, university_id, code, name").order("code"),
@@ -47,6 +47,8 @@ async function OnboardingLoader() {
       .eq("id", userId)
       .maybeSingle(),
     supabase.from("teacher_requests").select("status").eq("user_id", userId).maybeSingle(),
+    supabase.from("student_usns").select("usn").eq("user_id", userId).maybeSingle(),
+    supabase.from("past_semesters").select("semester, sgpa").eq("user_id", userId),
   ]);
   const failed = [universities, colleges, programs, subjects].find((r) => r.error);
   if (failed) {
@@ -77,7 +79,15 @@ async function OnboardingLoader() {
         collegeId: p?.college_id ?? "",
         branch: p?.branch ?? "",
         semester: p?.semester ? String(p.semester) : "",
+        usn: usn.data?.usn ?? "",
+        prevSgpa: lastSgpa(past.data ?? [], p?.semester ?? null),
       }}
     />
   );
+}
+
+/** The SGPA saved for the semester before the current one, as typed in the box ("" if none). */
+function lastSgpa(rows: { semester: number; sgpa: number | string }[], semester: number | null): string {
+  const row = semester ? rows.find((r) => r.semester === semester - 1) : undefined;
+  return row ? String(Number(row.sgpa)) : "";
 }

@@ -4,6 +4,7 @@ priority(topic) = frequency x marks x (1 - knowledge) x urgency(days to exam)
   knowledge = mastery from the learner model when the student has checked in on the topic,
   else their confidence at setup.
 minutes(topic) = minutes by marks x the student's pace x the topic's difficulty (#13)
+  x the exam mark the target grade needs (#18) x last semester's SGPA (#20)
 Revisions are spaced by mastery: weaker topics come back sooner and more often.
 Each day: due revisions first, then PYQ practice on PYQ days, then study the
 highest-priority topics until the day's minutes are used up.
@@ -12,8 +13,9 @@ highest-priority topics until the day's minutes are used up.
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
-from ..learner.model import LEVEL_LABEL, level_of, pace_note, revision_gaps
+from ..learner.model import LEVEL_LABEL, REVISION_GAPS, level_of, pace_note, revision_gaps
 from .exam_need import ExamNeed, exam_factor, exam_note
+from .past_sgpa import needs_more_revision, sgpa_factor, sgpa_note
 
 SLOT = 15  # minutes: smallest planned block
 BASE_MINUTES, EXTRA_MINUTES = 45, 45
@@ -56,6 +58,8 @@ class SubjectInput:
     revised: set[tuple[str, date]] = field(default_factory=set)  # revisions already done
     # #18: the exam mark the student's target grade needs (from the Grades page).
     exam_need: ExamNeed | None = None
+    # #20: the SGPA of the student's latest earlier semester (sign-up or Grades page).
+    past_sgpa: float | None = None
 
 
 @dataclass
@@ -159,6 +163,9 @@ def adaptive_notes(s: SubjectInput, topic_id: str) -> list[str]:
     exam = exam_note(s.exam_need)
     if exam:
         notes.append(exam)
+    sgpa = sgpa_note(s.past_sgpa)
+    if sgpa:
+        notes.append(sgpa)
     return notes
 
 
@@ -247,7 +254,7 @@ def _work_item(s: SubjectInput, t: TopicStats, max_marks: float, notes: list[str
         topic_minutes(t, max_marks, s.syllabus_only),
         s.pace,
         s.difficulty.get(t.topic_id, 1.0),
-        exam_factor(s.exam_need),
+        exam_factor(s.exam_need) * sgpa_factor(s.past_sgpa),
     )
     studied = s.studied_minutes.get(t.topic_id, 0)
     remaining = total - studied
@@ -263,8 +270,15 @@ def _work_item(s: SubjectInput, t: TopicStats, max_marks: float, notes: list[str
         extras = [f"you rated your understanding {rating}/5, so one more session", *extras]
     return _Work(
         s, t, p, round_slot(remaining) if remaining > 0 else 0, c,
-        gaps=revision_gaps(mastery), extras=extras,
+        gaps=_gaps(s, mastery), extras=extras,
     )  # fmt: skip
+
+
+def _gaps(s: SubjectInput, mastery: float | None) -> tuple[int, ...]:
+    """Revision spacing: by mastery; with no check-ins yet and a low last SGPA, sooner (#20)."""
+    if mastery is None and needs_more_revision(s.past_sgpa):
+        return REVISION_GAPS["starting"]
+    return revision_gaps(mastery)
 
 
 def _schedule_revisions(

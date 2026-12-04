@@ -29,7 +29,7 @@ describe("validateOnboarding", () => {
     });
     expect(result).toEqual({
       ok: true,
-      data: { accountType: "student", universityId: VTU, collegeId: COLLEGE, branch: "CSE", semester: 5 },
+      data: { accountType: "student", universityId: VTU, collegeId: COLLEGE, branch: "CSE", semester: 5, usn: "", prevSgpa: null },
     });
   });
 
@@ -52,6 +52,21 @@ describe("validateOnboarding", () => {
       semester: "Choose your semester",
     });
   });
+
+  it("tidies a USN and reads the SGPA as a number (change request #20)", () => {
+    const base = { universityId: VTU, collegeId: COLLEGE, branch: "CSE", semester: "5" };
+    const result = validateOnboarding({ ...base, usn: " 1ry22 cs045 ", prevSgpa: "7.85" });
+    expect(result.ok && [result.data.usn, result.data.prevSgpa]).toEqual(["1RY22CS045", 7.85]);
+  });
+
+  it.each([["usn", "RY22CS045"], ["usn", "1RY22CS45"], ["prevSgpa", "11"], ["prevSgpa", "7.855"], ["prevSgpa", "abc"]])(
+    "refuses %s %s with a message",
+    (field, value) => {
+      const result = validateOnboarding({ universityId: VTU, collegeId: COLLEGE, branch: "CSE", semester: "5", [field]: value });
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(Object.keys(result.errors)).toEqual([field]);
+    },
+  );
 
   it.each(["0", "9", "2.5", "abc"])("rejects semester %s", (semester) => {
     const result = validateOnboarding({ universityId: VTU, collegeId: COLLEGE, branch: "CSE", semester });
