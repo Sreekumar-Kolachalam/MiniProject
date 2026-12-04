@@ -49,7 +49,10 @@ export function coversLabel(topic: string | null, unitNo: number | null): string
   return "Whole subject";
 }
 
-/** "4 Dec 2026", in India time. */
+/** "4 Dec 2026, 10:08 pm", in India time. */
 export function uploadDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
+  const at = new Date(iso);
+  const day = at.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
+  const time = at.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" });
+  return `${day}, ${time.toLowerCase()}`;
 }

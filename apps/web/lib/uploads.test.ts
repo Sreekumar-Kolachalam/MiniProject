@@ -24,7 +24,8 @@ describe("recent uploads", () => {
     expect([coversLabel("COCOMO", 1), coversLabel(null, 2), coversLabel(null, null)]).toEqual(["Topic: COCOMO", "Module 2", "Whole subject"]);
   });
 
-  it("shows the date in India time", () => {
-    expect(uploadDate("2026-12-04T20:00:00Z")).toBe("5 Dec 2026");
+  it("shows the date and time of upload in India time", () => {
+    expect(uploadDate("2026-12-04T16:38:31Z")).toBe("4 Dec 2026, 10:08 pm");
+    expect(uploadDate("2026-12-04T20:00:00Z")).toBe("5 Dec 2026, 1:30 am");
   });
 });

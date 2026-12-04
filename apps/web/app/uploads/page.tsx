@@ -14,7 +14,7 @@ export default function UploadsPage({ searchParams }: PageProps<"/uploads">) {
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-5 p-4 sm:p-6">
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight">Uploads</h1>
-        <p className="text-sm text-muted-foreground">Question papers and notes shared in your university, newest first.</p>
+        <p className="text-sm text-muted-foreground">Question papers and notes shared in your university, newest first. A new upload shows here about a minute after it is uploaded, once it has been read.</p>
       </div>
       <Suspense fallback={<p className="text-sm text-muted-foreground">Loading uploads…</p>}>
         <Feed searchParams={searchParams} />

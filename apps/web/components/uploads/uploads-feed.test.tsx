@@ -17,10 +17,10 @@ describe("UploadsFeed", () => {
         ]}
       />,
     );
-    expect(screen.getByText("Notes · BCS501 · Module 1 · by Asha · 3 Dec 2026")).toBeTruthy();
+    expect(screen.getByText("Notes · BCS501 · Module 1 · by Asha · 3 Dec 2026, 3:30 pm")).toBeTruthy();
     expect(screen.getByText("By teacher")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Open" })).toBeTruthy();
-    expect(screen.getByText("Question paper · 20 questions · by StudyPilot · 1 Dec 2026")).toBeTruthy();
+    expect(screen.getByText("Question paper · 20 questions · by StudyPilot · 1 Dec 2026, 3:30 pm")).toBeTruthy();
     expect(screen.getByRole("link", { name: "View paper" }).getAttribute("href")).toBe("/papers/p1");
   });
 
