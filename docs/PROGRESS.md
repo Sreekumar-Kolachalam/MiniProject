@@ -1063,3 +1063,25 @@ Done (4 Dec):
   is covered by tests; the AI service wasn't run locally.)
 - Live: needs migration 24 (pending the user's OK). Until then sign-up still works, but the USN
   and SGPA can't be saved ("Saved, but your USN or SGPA could not be saved").
+
+### Change request #21: teacher finds a student by USN (4 Dec, user said "build 21")
+Plan:
+1. Migration 25: one read policy on `student_usns` (#20): a teacher (faculty) may read the USN
+   of a student at their own college who switched on "Share my progress" (#16), the same rule
+   as check-ins. That is the safeguard: guessing a USN of anyone else finds nothing, because
+   the row isn't readable. Teachers can't change USNs.
+2. Teacher page ("Your class"): each sharing student's card shows their USN (if they gave one);
+   a "Find a student by USN" box (full or part, e.g. 1RY22CS045 or CS045) filters the list. No
+   match says that only students who share their progress can be found.
+3. Tests: SQL in `teachers.sql` (teacher sees a sharing student's USN; not a non-sharing one's
+   or after sharing is switched off; a teacher of another college and classmates see none;
+   teachers can't edit it), Vitest (USN matching, search results, empty states).
+Done (4 Dec):
+- Migration 25: teachers read `student_usns` only of students at their college who share their
+  progress (same rule as check-ins). "Your class" shows each student's USN ("No USN given"
+  otherwise) and has "Find a student by USN" (whole or part, any case; `?usn=` in the address);
+  no match says only sharing students can be found; "Show everyone" clears it. Decision 0020 updated.
+- SQL: teachers.sql +7 USN checks; all 14 suites + job lock pass. Web 341 (+6), lint, typecheck, build.
+- Checked in the browser as a local teacher: Asha (shares, 1RY22CS045) listed with her USN; Ravi
+  (doesn't share) not listed; searching Ravi's exact USN finds nothing; "cs045" finds Asha.
+- Live: needs migrations 24 and 25 (pending the user's OK).

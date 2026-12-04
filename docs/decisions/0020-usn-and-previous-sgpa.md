@@ -6,7 +6,7 @@
   `profiles`, because everyone at the same college can read that table. It must match the VTU
   format (`1RY22CS045`) and is stored in capitals. It is not unique: one student typing another
   student's USN must not lock the real owner out. It is never sent to the AI service or an LLM.
-  Teachers can't see it yet (#21 will add that, only for students who share their progress).
+  Teachers see it only for students at their college who share their progress (#21, migration 25).
 - **Previous SGPA** is saved to `past_semesters` (semester − 1), the same table the Grades page
   uses for the CGPA. Its credits may be empty until the student adds them on the Grades page,
   and the CGPA counts a semester only once it has credits.

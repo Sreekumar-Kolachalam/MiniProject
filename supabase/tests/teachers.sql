@@ -148,6 +148,34 @@ update public.profiles set share_progress = false where id = auth.uid();
 select tc_t.login('77777777-0000-0000-0000-000000000077');
 select tc_t.check_eq((select count(*) from public.task_checkins), 0::bigint, 'switching sharing off hides it again');
 
+-- ---- #21 Finding a student by USN --------------------------------------------------------------
+select tc_t.login('aaaaaaaa-0000-0000-0000-00000000000a');
+insert into public.student_usns (usn) values ('1RY22CS001');
+select tc_t.login('bbbbbbbb-0000-0000-0000-00000000000b');
+insert into public.student_usns (usn) values ('1RY22CS002');
+select tc_t.login('77777777-0000-0000-0000-000000000077');
+select tc_t.check_eq((select count(*) from public.student_usns), 0::bigint, 'a teacher finds no USN while nobody shares');
+select tc_t.login('bbbbbbbb-0000-0000-0000-00000000000b');
+update public.profiles set share_progress = true where id = auth.uid();
+select tc_t.login('77777777-0000-0000-0000-000000000077');
+select tc_t.check_eq((select string_agg(usn, ',') from public.student_usns), '1RY22CS002',
+  'the teacher finds B (shares progress), not A (does not)');
+select tc_t.check_eq((select count(*) from public.student_usns where usn = '1RY22CS001'), 0::bigint,
+  'typing A''s exact USN still finds nothing');
+select tc_t.check_eq(tc_t.blocked('update public.student_usns set usn = ''1RY22CS099'''), false, 'update runs...');
+reset role;
+select tc_t.check_eq((select usn from public.student_usns where user_id = 'bbbbbbbb-0000-0000-0000-00000000000b'), '1RY22CS002',
+  '... but a teacher cannot change a student''s USN');
+select tc_t.login('00000000-0000-0000-0000-0000000000ee');
+select tc_t.check_eq((select count(*) from public.student_usns), 0::bigint, 'a teacher of another college finds nobody');
+select tc_t.login('aaaaaaaa-0000-0000-0000-00000000000a');
+select tc_t.check_eq((select string_agg(usn, ',') from public.student_usns), '1RY22CS001',
+  'a student sees only their own USN, even a classmate''s who shares');
+select tc_t.login('bbbbbbbb-0000-0000-0000-00000000000b');
+update public.profiles set share_progress = false where id = auth.uid();
+select tc_t.login('77777777-0000-0000-0000-000000000077');
+select tc_t.check_eq((select count(*) from public.student_usns), 0::bigint, 'switching sharing off hides the USN again');
+
 -- ---- #18 Grades are private --------------------------------------------------------------------
 select tc_t.login('aaaaaaaa-0000-0000-0000-00000000000a');
 insert into public.grade_entries (semester, subject_id, credits, cie, see, target_grade)
