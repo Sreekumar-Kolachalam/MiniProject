@@ -7,6 +7,7 @@ import { AnswerGuide } from "@/components/guide/answer-guide";
 import { UploadPicker } from "@/components/search/upload-picker";
 import { loadAiPrefs } from "@/lib/ai-features-server";
 import { searchContent, type SearchResult } from "@/lib/ai";
+import { browseSubject } from "@/lib/search-browse";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Search and upload · StudyPilot" };
@@ -48,7 +49,11 @@ async function Results({ searchParams }: { searchParams: Promise<Record<string, 
   const ai = await loadAiPrefs();
   let results: SearchResult[] | null = null;
   let failed = false;
-  if (q.length >= 2) {
+  // Empty box but a subject chosen: list everything for it (narrowed by module and type).
+  const browsing = q.length < 2 && Boolean(subject);
+  if (browsing) {
+    results = await browseSubject(supabase, { subject, unit, type });
+  } else if (q.length >= 2) {
     const { data } = await supabase.auth.getSession();
     try {
       results = (await searchContent(data.session?.access_token ?? "", { q, subject_id: subject || undefined, unit_no: unit, type: type || undefined })).results;
@@ -80,18 +85,23 @@ async function Results({ searchParams }: { searchParams: Promise<Record<string, 
       </form>
 
       {failed && <p role="alert" className="text-sm text-destructive">Search isn&apos;t available right now. Try again in a minute.</p>}
-      {sp.q !== undefined && q.length < 2 && (
-        <p role="status" className="text-sm text-muted-foreground">Type a word to search for, such as a topic name (for example &ldquo;shell&rdquo;, &ldquo;process&rdquo; or &ldquo;cocomo&rdquo;). The subject and module only narrow the results.</p>
+      {sp.q !== undefined && q.length < 2 && !subject && (
+        <p role="status" className="text-sm text-muted-foreground">Type a word to search for (for example &ldquo;shell&rdquo; or &ldquo;cocomo&rdquo;), or choose a subject to see everything in it.</p>
       )}
-      {results && results.length === 0 && <p className="text-sm text-muted-foreground">Nothing found for &ldquo;{q}&rdquo;. Try fewer or different words.</p>}
-      {ai.ai_features && results && results.length > 0 && (
+      {browsing && results && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {results.length === 0 ? "Nothing here yet for this subject and module." : `Everything in this subject${unit ? `, module ${unit}` : ""}: ${results.length} items. Type a word to narrow it down.`}
+        </p>
+      )}
+      {!browsing && results && results.length === 0 && <p className="text-sm text-muted-foreground">Nothing found for &ldquo;{q}&rdquo;. Try fewer or different words.</p>}
+      {!browsing && ai.ai_features && results && results.length > 0 && (
         <AskAi
           label="Write an answer from these sources"
           feature={{ kind: "search-answer", body: { q, subject_id: subject || undefined } }}
         />
       )}
       {results && results.length > 0 && (
-        <ul className="flex flex-col gap-2" aria-label={`Results for ${q}`}>
+        <ul className="flex flex-col gap-2" aria-label={browsing ? "Everything in this subject" : `Results for ${q}`}>
           {results.map((r) => <ResultCard key={`${r.kind}-${r.id}`} r={r} />)}
         </ul>
       )}
