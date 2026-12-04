@@ -373,3 +373,37 @@ def test_the_ai_is_told_which_sources_are_unconfirmed() -> None:
 
     asyncio.run(go())
     assert "Library open late (UNCONFIRMED announcement)" in seen[0]
+
+
+# -- indexing straight away (no background worker on the live site) ---------------------------
+
+
+def test_an_admin_indexes_new_documents_straight_away(make_client) -> None:  # noqa: ANN001
+    fake = FakeSupabase()
+    fake.table_rows = {
+        "profiles": [{"role": "admin", "college_id": COLLEGE}],
+        "kb_documents": [{"id": "d1", "title": "Guide", "body": "The library is open from 8 AM."}],
+    }
+    response = make_client(fake).post("/assistant/documents/index", headers=AUTH)
+    assert response.status_code == 200
+    assert response.json() == {"indexed": 1, "failed": 0}
+    assert fake.inserted["kb_chunks"][0]["text"] == "The library is open from 8 AM."
+    assert fake.patches[-1] == ("kb_documents", {"id": "eq.d1"}, {"status": "indexed"})
+
+
+def test_a_document_that_cannot_be_indexed_is_marked_failed(make_client) -> None:  # noqa: ANN001
+    fake = FakeSupabase()
+    fake.table_rows = {
+        "profiles": [{"role": "admin", "college_id": COLLEGE}],
+        "kb_documents": [{"id": "d1", "title": "Broken"}],  # no body: indexing raises
+    }
+    response = make_client(fake).post("/assistant/documents/index", headers=AUTH)
+    assert response.json() == {"indexed": 0, "failed": 1}
+    assert fake.patches[-1] == ("kb_documents", {"id": "eq.d1"}, {"status": "failed"})
+
+
+def test_only_admins_can_index_documents(make_client) -> None:  # noqa: ANN001
+    fake = FakeSupabase()
+    fake.table_rows = {"profiles": [{"role": "student", "college_id": COLLEGE}]}
+    assert make_client(fake).post("/assistant/documents/index", headers=AUTH).status_code == 403
+    assert make_client(fake).post("/assistant/documents/index").status_code == 401

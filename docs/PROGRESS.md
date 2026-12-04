@@ -1093,3 +1093,11 @@ Done (4 Dec):
   stays and still shapes the plan. Database tables are kept as they are (no migration, no data
   deleted); with no page to enter targets, `grade_entries` gets no new rows and the planner's
   exam-target factor simply stays at ×1.0. Lint, typecheck, tests, build pass.
+
+### Fix: Ask the college documents never became searchable on live (4 Dec)
+- Live had 1 document and 0 chunks: saving a document only queues `ingest_kb_document`, and the
+  live site has no background worker. New `POST /assistant/documents/index` (admins only) indexes
+  the admin's college documents that are queued or failed, straight away. `/admin/knowledge`
+  calls it after every save ("Saved and searchable.") and once on opening if a document is still
+  waiting, so the document already saved gets indexed the next time an admin opens the page.
+- Tests: AI 443 (+3: indexes now, failure marked, admins only), web 328 (+2). Not checked in a browser.

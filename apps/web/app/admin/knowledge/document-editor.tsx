@@ -1,11 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { indexCollegeDocuments } from "@/lib/ai";
 import { createClient } from "@/lib/supabase/client";
 
 export type KbDocument = {
@@ -29,6 +30,14 @@ const defaultSave: Save = async (collegeId, { id, ...values }) => {
   return error ? error.message : null;
 };
 
+type Index = () => Promise<{ indexed: number; failed: number } | null>;
+
+/** Makes new documents searchable now: saving only queues a job, and live has no worker. */
+const defaultIndex: Index = async () => {
+  const { data } = await createClient().auth.getSession();
+  return indexCollegeDocuments(data.session?.access_token ?? "").catch(() => null);
+};
+
 /** Checks before saving; the database checks the same limits. */
 export function draftProblems(d: Draft): string[] {
   const problems: string[] = [];
@@ -44,13 +53,26 @@ export function DocumentEditor({
   documents,
   today,
   save = defaultSave,
+  index = defaultIndex,
 }: {
   collegeId: string;
   documents: KbDocument[];
   today: string;
   save?: Save;
+  index?: Index;
 }) {
   const router = useRouter();
+  const waiting = documents.some((d) => d.status !== "indexed");
+  const tried = useRef(false);
+
+  // A document saved earlier but never indexed (no background worker): index it now, once.
+  useEffect(() => {
+    if (!waiting || tried.current) return;
+    tried.current = true;
+    void index().then((r) => {
+      if (r && r.indexed + r.failed > 0) router.refresh();
+    });
+  }, [waiting, index, router]);
   const empty: Draft = { title: "", source_url: "", last_updated: today, body: "" };
   const [draft, setDraft] = useState<Draft>(empty);
   const [message, setMessage] = useState<string | null>(null);
@@ -60,11 +82,16 @@ export function DocumentEditor({
     const problems = draftProblems(draft);
     if (problems.length) return setMessage(problems.join(" "));
     const error = await save(collegeId, draft);
-    setMessage(error ? `Couldn't save: ${error}` : "Saved. It will be searchable in a minute.");
-    if (!error) {
-      setDraft(empty);
-      router.refresh();
-    }
+    if (error) return setMessage(`Couldn't save: ${error}`);
+    setDraft(empty);
+    setMessage("Saved. Making it searchable…");
+    const result = await index();
+    setMessage(
+      result && result.failed === 0
+        ? "Saved and searchable."
+        : "Saved, but it couldn't be made searchable yet. Open this page again to retry.",
+    );
+    router.refresh();
   }
 
   const set = (key: keyof Draft) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>

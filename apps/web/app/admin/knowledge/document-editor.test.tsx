@@ -22,18 +22,18 @@ describe("draftProblems", () => {
 describe("DocumentEditor", () => {
   it("adds a new document for the admin's college", async () => {
     const save = vi.fn().mockResolvedValue(null);
-    render(<DocumentEditor collegeId="c1" documents={[]} today="2026-11-29" save={save} />);
+    render(<DocumentEditor collegeId="c1" documents={[]} today="2026-11-29" save={save} index={vi.fn().mockResolvedValue({ indexed: 1, failed: 0 })} />);
     fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Library" } });
     fireEvent.change(screen.getByLabelText("Text"), { target: { value: "The library is open from 8:30 AM to 8 PM." } });
     fireEvent.click(screen.getByRole("button", { name: "Add document" }));
     await waitFor(() => expect(save).toHaveBeenCalled());
     expect(save.mock.calls[0]).toEqual(["c1", { title: "Library", source_url: "", last_updated: "2026-11-29", body: "The library is open from 8:30 AM to 8 PM." }]);
-    expect(await screen.findByText("Saved. It will be searchable in a minute.")).toBeTruthy();
+    expect(await screen.findByText("Saved and searchable.")).toBeTruthy();
   });
 
   it("edits an existing document and shows its indexing state", async () => {
     const save = vi.fn().mockResolvedValue(null);
-    render(<DocumentEditor collegeId="c1" documents={[doc]} today="2026-11-29" save={save} />);
+    render(<DocumentEditor collegeId="c1" documents={[doc]} today="2026-11-29" save={save} index={vi.fn().mockResolvedValue(null)} />);
     expect(screen.getByText(/searchable/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
@@ -42,9 +42,26 @@ describe("DocumentEditor", () => {
 
   it("does not save an incomplete document", () => {
     const save = vi.fn();
-    render(<DocumentEditor collegeId="c1" documents={[]} today="2026-11-29" save={save} />);
+    render(<DocumentEditor collegeId="c1" documents={[]} today="2026-11-29" save={save} index={vi.fn().mockResolvedValue({ indexed: 1, failed: 0 })} />);
     fireEvent.click(screen.getByRole("button", { name: "Add document" }));
     expect(save).not.toHaveBeenCalled();
     expect(screen.getByRole("status").textContent).toContain("Give the document a title.");
+  });
+
+  it("indexes a document left waiting (no background worker), once", async () => {
+    const index = vi.fn().mockResolvedValue({ indexed: 1, failed: 0 });
+    const waiting = { ...doc, status: "queued" as const };
+    const { rerender } = render(<DocumentEditor collegeId="c1" documents={[waiting]} today="2026-11-29" save={vi.fn()} index={index} />);
+    await waitFor(() => expect(index).toHaveBeenCalledTimes(1));
+    rerender(<DocumentEditor collegeId="c1" documents={[waiting]} today="2026-11-29" save={vi.fn()} index={index} />);
+    expect(index).toHaveBeenCalledTimes(1);
+  });
+
+  it("says so when saving worked but indexing didn't", async () => {
+    render(<DocumentEditor collegeId="c1" documents={[]} today="2026-11-29" save={vi.fn().mockResolvedValue(null)} index={vi.fn().mockResolvedValue(null)} />);
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Library" } });
+    fireEvent.change(screen.getByLabelText("Text"), { target: { value: "The library is open from 8:30 AM to 8 PM." } });
+    fireEvent.click(screen.getByRole("button", { name: "Add document" }));
+    expect(await screen.findByText(/couldn't be made searchable yet/)).toBeTruthy();
   });
 });

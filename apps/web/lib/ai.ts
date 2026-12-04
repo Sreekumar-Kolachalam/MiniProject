@@ -246,3 +246,10 @@ const notePagesSchema = z.object({ status: z.enum(["done", "reading"]) });
 export function readNotePages(accessToken: string, noteId: string, fetchImpl: typeof fetch = fetch): Promise<z.infer<typeof notePagesSchema>> {
   return aiRequest(`/notes/${encodeURIComponent(noteId)}/pages`, accessToken, notePagesSchema, { method: "POST" }, fetchImpl);
 }
+
+const indexSchema = z.object({ indexed: z.number(), failed: z.number() });
+
+/** Ask the college: index the admin's new documents now (the live site has no background worker). */
+export function indexCollegeDocuments(accessToken: string, fetchImpl: typeof fetch = fetch): Promise<z.infer<typeof indexSchema>> {
+  return aiRequest("/assistant/documents/index", accessToken, indexSchema, { method: "POST" }, fetchImpl);
+}

@@ -1,5 +1,7 @@
-"""POST /assistant/ask: answers college questions only from verified documents, with sources."""
+"""POST /assistant/ask: answers college questions only from verified documents, with sources.
+POST /assistant/documents/index: admins index their college's new documents straight away."""
 
+import logging
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -11,7 +13,9 @@ from ..llm.client import AiUnavailable
 from ..ratelimit import rate_limit
 from ..supabase import Supabase
 from .answer import Hit
-from .service import ai_answer, ask
+from .service import ai_answer, ask, ingest_kb_document, ingest_kb_document_gave_up
+
+log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/assistant", tags=["assistant"])
 
@@ -58,3 +62,40 @@ async def ask_question(
 
     result = await ask(search, college_id, body.question.strip(), ai=written if use_ai else None)
     return AnswerOut(**result.__dict__)
+
+
+class IndexOut(BaseModel):
+    indexed: int
+    failed: int
+
+
+@router.post("/documents/index", dependencies=[Depends(rate_limit("assistant"))])
+async def index_documents(
+    user: Annotated[CurrentUser, Depends(current_user)],
+    supabase: Annotated[Supabase, Depends(get_supabase)],
+) -> IndexOut:
+    """Index the admin's college documents that aren't searchable yet, now.
+
+    Saving a document queues a background job, but the live site has no background worker, so
+    the admin page calls this right after a save (and when it finds a document still waiting).
+    """
+    me = await supabase.select_as_user(
+        user.access_token, "profiles", {"id": f"eq.{user.id}", "select": "role,college_id"}
+    )
+    if not me or me[0].get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Admins only")
+    docs = await supabase.select_as_service(
+        "kb_documents",
+        {"college_id": f"eq.{me[0]['college_id']}", "status": "in.(queued,failed)", "select": "id"},
+    )
+    indexed = failed = 0
+    for doc in docs:
+        job = {"target_id": doc["id"]}
+        try:
+            await ingest_kb_document(job, supabase)
+            indexed += 1
+        except Exception as exc:  # noqa: BLE001 - one bad document must not stop the others
+            log.exception("indexing document %s failed", doc["id"])
+            await ingest_kb_document_gave_up(job, str(exc), supabase)
+            failed += 1
+    return IndexOut(indexed=indexed, failed=failed)
