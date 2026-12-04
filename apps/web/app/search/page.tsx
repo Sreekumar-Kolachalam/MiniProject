@@ -80,6 +80,9 @@ async function Results({ searchParams }: { searchParams: Promise<Record<string, 
       </form>
 
       {failed && <p role="alert" className="text-sm text-destructive">Search isn&apos;t available right now. Try again in a minute.</p>}
+      {sp.q !== undefined && q.length < 2 && (
+        <p role="status" className="text-sm text-muted-foreground">Type a word to search for, such as a topic name (for example &ldquo;shell&rdquo;, &ldquo;process&rdquo; or &ldquo;cocomo&rdquo;). The subject and module only narrow the results.</p>
+      )}
       {results && results.length === 0 && <p className="text-sm text-muted-foreground">Nothing found for &ldquo;{q}&rdquo;. Try fewer or different words.</p>}
       {ai.ai_features && results && results.length > 0 && (
         <AskAi
