@@ -1108,3 +1108,10 @@ Done (4 Dec):
   it and the date; "View paper" (the rebuilt paper) or "Open" (note file on tap). Read under the
   existing RLS (shared in the student's university, plus their own; only finished items), so no
   migration. Web 334 (+8), lint, typecheck, build. Not checked in a browser.
+
+### Fix: uploaded question papers stayed "queued" on live (4 Dec)
+- A JPG paper uploaded on live stayed `queued`: paper reading was still a worker-only job. `POST
+  /papers` now reads the paper right after answering (same `ingest_paper` as the worker; OCR for
+  photos), then refreshes the subject's analysis. A paper already read or in review is left alone;
+  a crash marks it `failed` with the reason. Uploading the same file again reads a stuck one.
+- Tests: AI 446 (+3). Not checked on live yet.

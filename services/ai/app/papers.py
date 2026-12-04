@@ -1,17 +1,21 @@
 """POST /papers registers an uploaded file; GET /papers/{id}/status reports progress."""
 
+import logging
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 
+from .analysis.service import analyse_subject
 from .auth import CurrentUser, current_user, get_supabase
 from .files import MAX_UPLOAD_BYTES, parse_upload_path, sha256_hex, sniff_kind
+from .ingest.pipeline import ingest_paper, set_paper_status
 from .ratelimit import rate_limit
 from .supabase import Supabase
 
 router = APIRouter(prefix="/papers", tags=["papers"])
+log = logging.getLogger(__name__)
 
 PaperStatus = Literal["queued", "processing", "done", "failed", "review"]
 
@@ -56,6 +60,7 @@ async def register_paper(
     body: RegisterPaper,
     user: Annotated[CurrentUser, Depends(current_user)],
     supabase: Annotated[Supabase, Depends(get_supabase)],
+    background: BackgroundTasks,
 ) -> Registered:
     path = parse_upload_path(body.file_path)
     if path is None or path.subject_id != str(body.subject_id):
@@ -87,7 +92,29 @@ async def register_paper(
             "p_visibility": "shared" if body.share else "private",
         },
     )
-    return Registered(**rows[0])
+    registered = Registered(**rows[0])
+    # The live site has no background worker: read the paper right after answering.
+    background.add_task(process_paper, str(registered.paper_id), str(body.subject_id), supabase)
+    return registered
+
+
+async def process_paper(paper_id: str, subject_id: str, supabase: Supabase) -> None:
+    """Read a waiting paper now (the same job the worker runs), then refresh the analysis."""
+    rows = await supabase.select_as_service("papers", {"id": f"eq.{paper_id}", "select": "status"})
+    if not rows or rows[0]["status"] not in ("queued", "failed"):
+        return  # already read, being read, or waiting for a person
+    try:
+        await ingest_paper({"target_id": paper_id}, supabase)
+    except Exception as exc:  # noqa: BLE001 - record it for the student instead of crashing
+        log.exception("reading paper %s failed", paper_id)
+        await set_paper_status(supabase, paper_id, "failed", f"Processing failed: {exc}")
+        return
+    after = await supabase.select_as_service("papers", {"id": f"eq.{paper_id}", "select": "status"})
+    if after and after[0]["status"] == "done":
+        try:
+            await analyse_subject({"target_id": subject_id}, supabase)
+        except Exception:  # noqa: BLE001 - the analysis is also computed when a student opens it
+            log.exception("analysis of subject %s failed", subject_id)
 
 
 def check_file(data: bytes, ext: str, expected_hash: str) -> tuple[int, str] | None:

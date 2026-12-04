@@ -131,3 +131,67 @@ def test_status_of_a_paper_hidden_by_rls_is_404(api: TestClient, fake: FakeSupab
 
 def test_status_requires_a_token(api: TestClient):
     assert api.get(f"/papers/{SUBJECT_ID}/status").status_code == 401
+
+
+# -- reading straight away (no background worker on the live site) -----------------------------
+
+
+class Papers:
+    """A database holding one paper whose status the steps change."""
+
+    def __init__(self, status: str) -> None:
+        self.status = status
+
+    async def select_as_service(self, _table: str, _params: dict) -> list[dict]:
+        return [{"status": self.status}]
+
+
+def test_a_queued_paper_is_read_and_the_analysis_refreshed(monkeypatch) -> None:  # noqa: ANN001
+    import asyncio  # noqa: PLC0415
+
+    import app.papers as papers  # noqa: PLC0415
+
+    db, calls = Papers("queued"), []
+
+    async def ingest(job: dict, _db: object) -> None:
+        calls.append(("read", job["target_id"]))
+        db.status = "done"
+
+    async def analyse(job: dict, _db: object) -> None:
+        calls.append(("analyse", job["target_id"]))
+
+    monkeypatch.setattr(papers, "ingest_paper", ingest)
+    monkeypatch.setattr(papers, "analyse_subject", analyse)
+    asyncio.run(papers.process_paper("p1", "s1", db))  # type: ignore[arg-type]
+    assert calls == [("read", "p1"), ("analyse", "s1")]
+
+
+def test_a_paper_already_read_is_left_alone(monkeypatch) -> None:  # noqa: ANN001
+    import asyncio  # noqa: PLC0415
+
+    import app.papers as papers  # noqa: PLC0415
+
+    async def ingest(_job: dict, _db: object) -> None:
+        raise AssertionError("must not read it again")
+
+    monkeypatch.setattr(papers, "ingest_paper", ingest)
+    asyncio.run(papers.process_paper("p1", "s1", Papers("done")))  # type: ignore[arg-type]
+
+
+def test_a_paper_that_cannot_be_read_is_marked_failed(monkeypatch) -> None:  # noqa: ANN001
+    import asyncio  # noqa: PLC0415
+
+    import app.papers as papers  # noqa: PLC0415
+
+    marked = []
+
+    async def ingest(_job: dict, _db: object) -> None:
+        raise RuntimeError("broken file")
+
+    async def mark(_db: object, paper_id: str, status: str, reason: str | None = None) -> None:
+        marked.append((paper_id, status, reason))
+
+    monkeypatch.setattr(papers, "ingest_paper", ingest)
+    monkeypatch.setattr(papers, "set_paper_status", mark)
+    asyncio.run(papers.process_paper("p1", "s1", Papers("queued")))  # type: ignore[arg-type]
+    assert marked == [("p1", "failed", "Processing failed: broken file")]
