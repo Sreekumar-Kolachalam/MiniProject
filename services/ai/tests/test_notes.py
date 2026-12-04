@@ -141,3 +141,57 @@ def test_ingest_note_saves_text_and_marks_done(monkeypatch: pytest.MonkeyPatch):
     final = [values for table, _, values in fake.patches if table == "notes"][-1]
     assert final["status"] == "done"
     assert "waterfall" in final["content_text"].lower()
+
+
+# -- processed straight after upload (the live site has no background worker) -------------------
+STUCK = "77777777-7777-7777-7777-777777777777"
+
+
+def note_statuses(fake: FakeSupabase) -> list[str]:
+    return [values["status"] for table, _, values in fake.patches if table == "notes"]
+
+
+def test_an_upload_is_processed_straight_away(make_client, fake, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr("app.notes.default_embedder", lambda: None)
+    path = upload(fake, REAL_PDF.read_bytes())
+    assert make_client(fake).post("/notes", json=body(path), headers=AUTH).status_code == 201
+    assert note_statuses(fake) == ["processing", "done"]
+
+
+def test_uploading_a_stuck_note_again_processes_it(make_client, fake, monkeypatch):
+    monkeypatch.setattr("app.notes.default_embedder", lambda: None)
+    path = upload(fake, REAL_PDF.read_bytes())
+    fake.notes[STUCK] = {
+        "id": STUCK,
+        "title": "Old",
+        "file_path": path,
+        "file_hash": path[37:-4],
+        "status": "queued",
+    }
+    response = make_client(fake).post("/notes", json=body(path), headers=AUTH)
+    assert response.json() == {"note_id": STUCK, "duplicate": True}
+    assert note_statuses(fake) == ["processing", "done"]
+
+
+def test_a_note_already_processed_is_not_redone(make_client, fake):
+    path = upload(fake, REAL_PDF.read_bytes())
+    fake.notes[STUCK] = {
+        "id": STUCK,
+        "title": "Old",
+        "file_path": path,
+        "file_hash": path[37:-4],
+        "status": "done",
+    }
+    make_client(fake).post("/notes", json=body(path), headers=AUTH)
+    assert note_statuses(fake) == []
+
+
+def test_a_note_that_cannot_be_read_is_marked_failed(make_client, fake, monkeypatch):
+    async def broken(job: dict, supabase: Supabase) -> None:
+        raise RuntimeError("unreadable")
+
+    monkeypatch.setattr("app.notes.ingest_note", broken)
+    assert (
+        make_client(fake).post("/notes", json=body(upload(fake)), headers=AUTH).status_code == 201
+    )
+    assert note_statuses(fake) == ["failed"]

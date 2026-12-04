@@ -1,9 +1,10 @@
 """POST /notes registers an uploaded note; the ingest_note job extracts its text."""
 
+import logging
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from .auth import CurrentUser, current_user, get_supabase
@@ -17,6 +18,7 @@ from .ratelimit import rate_limit
 from .supabase import Supabase
 from .tagging.embedder import default_embedder
 
+log = logging.getLogger(__name__)
 router = APIRouter(prefix="/notes", tags=["notes"])
 NOTES_BUCKET = "notes"
 MAX_TEXT = 20000
@@ -74,6 +76,7 @@ async def _note_unit(supabase: Supabase, token: str, body: RegisterNote) -> str 
 @router.post("", status_code=201, dependencies=[Depends(rate_limit("notes"))])
 async def register_note(
     body: RegisterNote,
+    background: BackgroundTasks,
     user: Annotated[CurrentUser, Depends(current_user)],
     supabase: Annotated[Supabase, Depends(get_supabase)],
 ) -> RegisteredNote:
@@ -108,7 +111,11 @@ async def register_note(
             "p_visibility": "shared" if body.share else "private",
         },
     )
-    return RegisteredNote(**rows[0])
+    registered = RegisteredNote(**rows[0])
+    # No background worker on the free plan: read the note now, after answering. Uploading a
+    # stuck note again (a duplicate) reads it too.
+    background.add_task(process_note, str(registered.note_id), supabase)
+    return registered
 
 
 def note_text(data: bytes, kind: str) -> str:
@@ -148,6 +155,19 @@ async def ingest_note(job: dict[str, Any], supabase: Supabase) -> None:
             embedder.encode([f"{note['title']}. {text[:2000]}"])[0]
         )
     await supabase.update_as_service("notes", {"id": f"eq.{note_id}"}, values)
+
+
+async def process_note(note_id: str, supabase: Supabase) -> None:
+    """Read a note that is waiting (or failed before); a note being read or done is left alone."""
+    rows = await supabase.select_as_service("notes", {"id": f"eq.{note_id}", "select": "status"})
+    if not rows or rows[0].get("status", "queued") in ("processing", "done"):
+        return
+    job = {"target_id": note_id}
+    try:
+        await ingest_note(job, supabase)
+    except Exception as exc:  # noqa: BLE001 - recorded on the note; the upload already succeeded
+        log.exception("reading note %s failed", note_id)
+        await ingest_note_gave_up(job, str(exc), supabase)
 
 
 async def ingest_note_gave_up(job: dict[str, Any], error: str, supabase: Supabase) -> None:

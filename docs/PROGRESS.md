@@ -944,3 +944,9 @@ Done (4 Dec):
   with the badge and not under a Module 1 topic.
 - Live: migration 21 applied on 2026-12-04 (user approved): `list_topic_notes` returns `covers`;
   signed-in students can run it, anon cannot.
+
+### Fix: uploaded notes stuck as "queued" on live (4 Dec)
+Cause: live has no background worker, so the `ingest_note` job never ran and only `done` notes
+are listed. Fix: `POST /notes` now reads the note right after answering (FastAPI background
+task, same pattern as #22); uploading a stuck note again (duplicate) reads it too; a note being
+read or already done is left alone; a failure marks the note failed. AI tests 431, ruff clean.
