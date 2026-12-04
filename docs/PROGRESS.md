@@ -981,5 +981,6 @@ Done (4 Dec):
   opens `#page=N`. AI 435, all 14 SQL suites + job lock, web 303, lint, typecheck, build.
 - Checked in the browser with a 4-page Module 3 PDF (own text), no worker: pages tagged What is
   Agility / cost of change / XP / XP; under "Extreme Programming (XP)" it opens at page 3.
-- Live: migration 22 (module list + topic page) still to apply (pending the user's OK). The
+- Live: migration 22 applied on 2026-12-04 (user approved): `list_module_notes` and
+  `list_topic_notes.topic_page` exist; students can run them, anon cannot. The
   "BCS501 MOD-1" note on live was read before indexing existed: uploading it once more indexes it.
