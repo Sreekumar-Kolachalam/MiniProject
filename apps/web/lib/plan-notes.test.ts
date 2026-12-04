@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { answerPages, pageHref, pageRanges, pagesLabel, parsePages, statusLine, topicPages } from "./plan-notes";
+import { answerPages, pageHref, pageRanges, pagesLabel, parsePages, statusLine, topicPages, answerPassage, keyWords, markKeyWords } from "./plan-notes";
 
 describe("plan notes (#22)", () => {
   it("shows pages as short ranges", () => {
@@ -42,5 +42,30 @@ describe("plan notes (#22)", () => {
     expect(statusLine({ ...note, status: "done" })).toBe("Ready: 40 pages matched to your topics.");
     expect(statusLine({ ...note, status: "queued" })).toMatch(/Reading your PDF/);
     expect(statusLine({ ...note, status: "failed" })).toMatch(/couldn't read/);
+  });
+});
+
+describe("the answer from your notes", () => {
+  it("keeps the words that say what a question is about", () => {
+    expect(keyWords("Explain the layers of TCP/IP protocol suite with a neat diagram.")).toEqual(["layers", "tcp", "ip", "protocol", "suite"]);
+  });
+
+  it("returns a short page whole", () => {
+    expect(answerPassage("  TCP/IP has four layers.\n", ["layers"])).toBe("TCP/IP has four layers.");
+  });
+
+  it("picks the part of a long page that matches the question", () => {
+    const filler = Array.from({ length: 40 }, (_, i) => `Unrelated line ${i} about routers and cables.`);
+    const page = [...filler.slice(0, 20), "TCP/IP model", "The TCP/IP protocol suite has four layers:", "Application, Transport, Internet, Link.", ...filler.slice(20)].join("\n");
+    const passage = answerPassage(page, keyWords("Explain the layers of TCP/IP protocol suite"), 200);
+    expect(passage.startsWith("TCP/IP model\nThe TCP/IP protocol suite has four layers:")).toBe(true);
+    expect(passage.endsWith(" …")).toBe(true);
+    expect(passage.length).toBeLessThan(300);
+  });
+
+  it("marks key words, endings aside", () => {
+    const marked = markKeyWords("Protocols use a layer.", ["protocol", "layers"]);
+    expect(marked.filter((p) => p.key).map((p) => p.text)).toEqual(["Protocols", "layer"]);
+    expect(marked.map((p) => p.text).join("")).toBe("Protocols use a layer.");
   });
 });

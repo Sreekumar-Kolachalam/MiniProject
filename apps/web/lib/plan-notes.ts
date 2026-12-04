@@ -87,3 +87,62 @@ export function answerPages(rows: { question_id: string; page_no: number }[]): M
   for (const r of rows) out.set(r.question_id, [...(out.get(r.question_id) ?? []), r.page_no]);
   return out;
 }
+
+// Exam words that say how to answer, not what about (same list as private.key_words in SQL),
+// plus common English words.
+const NOT_KEY = new Set(
+  (
+    "explain discuss describe write short notes note neat diagram diagrams briefly brief differentiate " +
+    "difference between list define definition marks what give example examples illustrate suitable " +
+    "detail details various types advantages disadvantages compare outline state mention justify answer " +
+    "question the and for with that this are was were from into its their them they how why when where " +
+    "which who can will its has have had not but all any each also using used use about over such than " +
+    "of in on to at by as an or is be it if do so"
+  ).split(" "),
+);
+
+/** The words of a question that say what it is about: "Explain the layers of TCP/IP" -> layers, tcp, ip. */
+export function keyWords(question: string): string[] {
+  const words = question.toLowerCase().match(/[a-z][a-z0-9]*/g) ?? [];
+  return [...new Set(words.filter((w) => w.length > 1 && !NOT_KEY.has(w)))];
+}
+
+/** Same word, give or take an ending: "layer" matches "layers", "protocol" matches "protocols". */
+function stem(word: string): string {
+  return word.toLowerCase().slice(0, Math.max(2, Math.min(word.length, 5)));
+}
+
+function hits(line: string, stems: Set<string>): number {
+  return (line.match(/[A-Za-z][A-Za-z0-9]*/g) ?? []).filter((w) => stems.has(stem(w))).length;
+}
+
+/**
+ * The part of a notes page that best answers the question: starts a line before the line with
+ * the most key words and runs on to about `maxChars`. Short pages come back whole.
+ */
+export function answerPassage(pageText: string, words: string[], maxChars = 900): string {
+  const text = pageText.trim();
+  if (text.length <= maxChars) return text;
+  const lines = text.split("\n");
+  const stems = new Set(words.map(stem));
+  let best = 0;
+  lines.forEach((line, i) => {
+    if (hits(line, stems) > hits(lines[best], stems)) best = i;
+  });
+  const out: string[] = [];
+  let size = 0;
+  for (let i = Math.max(0, best - 1); i < lines.length && size < maxChars; i++) {
+    out.push(lines[i]);
+    size += lines[i].length + 1;
+  }
+  return out.join("\n").trim() + (size >= maxChars ? " …" : "");
+}
+
+/** Text split into pieces, the key-word ones marked, for highlighting. */
+export function markKeyWords(text: string, words: string[]): { text: string; key: boolean }[] {
+  const stems = new Set(words.map(stem));
+  return text
+    .split(/([A-Za-z][A-Za-z0-9]*)/)
+    .filter(Boolean)
+    .map((piece) => ({ text: piece, key: /^[A-Za-z]/.test(piece) && piece.length > 1 && stems.has(stem(piece)) }));
+}

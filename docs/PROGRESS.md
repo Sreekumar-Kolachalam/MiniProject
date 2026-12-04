@@ -984,3 +984,23 @@ Done (4 Dec):
 - Live: migration 22 applied on 2026-12-04 (user approved): `list_module_notes` and
   `list_topic_notes.topic_page` exist; students can run them, anon cannot. The
   "BCS501 MOD-1" note on live was read before indexing existed: uploading it once more indexes it.
+
+### The answer from your notes on a question page (4 Dec, user: "in study for exam it should display the answers from this selected pdf in this section")
+Plan:
+1. Question page: if the student picked a notes PDF for this subject's plan (#22) and it is read,
+   find the pages that answer this question (existing `note_pages_for_questions`, no AI).
+2. Show a "From your notes" section: the passage of that page that best matches the question's
+   key words (stored page text, key words highlighted), the whole page on request, and
+   "Open page N" in the PDF.
+3. No close match: point to the pages that cover the question's topic instead. No PDF chosen
+   yet, or still reading: say so and link to the plan.
+4. AI on: "Write the answer from my notes" (existing opt-in endpoint) under the passage.
+5. No migration. Tests: Vitest (passage picking, highlighting, the section's states).
+Done (4 Dec):
+- Question page has "From your notes": the best-matching page's passage from the plan's notes PDF
+  (key words highlighted, whole page on request), "Open page N", "Also see" for a second page;
+  falls back to the topic's pages, or says the notes don't cover it. AI on: "Write the answer from
+  my notes". No migration, nothing to apply live. Web 313, lint, typecheck, build.
+- Checked in the browser: a 3-page CN PDF chosen for BCS502; Q2a "Explain the layers of TCP/IP
+  protocol suite" shows page 3's layer list. (The pane blocks pop-ups, so the PDF tab itself was
+  not opened there; the button is the same one the topic page uses.)

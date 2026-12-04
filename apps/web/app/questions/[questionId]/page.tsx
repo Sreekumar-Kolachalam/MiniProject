@@ -8,8 +8,11 @@ import { ExplainQuestion } from "@/components/tutor/explain-question";
 import { AnswerGuide } from "@/components/guide/answer-guide";
 import { loadAiPrefs } from "@/lib/ai-features-server";
 import { guideFor } from "@/lib/answer-guide";
+import { FromYourNotes, type AnswerPage } from "@/components/study/from-your-notes";
 import { TeacherBadge } from "@/components/teacher-badge";
+import { loadPlanNotes, type PlanNotesState } from "@/lib/plan-notes-server";
 import { createClient } from "@/lib/supabase/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ExampleAnswers, type ExampleAnswer } from "./example-answers";
 
@@ -36,6 +39,18 @@ type Row = {
   paper: { year: number; exam_type: string; by_teacher?: boolean; subject: { id: string; code: string } | { id: string; code: string }[] } | null;
   topic: { name: string } | { name: string }[] | null;
 };
+
+/** The pages of the chosen notes PDF that answer this question (best first), with their text. */
+async function answerPagesFor(supabase: SupabaseClient, notes: PlanNotesState, questionId: string): Promise<AnswerPage[]> {
+  if (notes.choice?.status !== "done") return [];
+  const noteId = notes.choice.noteId;
+  const { data: matches } = await supabase.rpc("note_pages_for_questions", { p_note: noteId, p_questions: [questionId] });
+  const order = ((matches ?? []) as { page_no: number }[]).map((m) => m.page_no);
+  if (order.length === 0) return [];
+  const { data: rows } = await supabase.from("note_pages").select("page_no, text").eq("note_id", noteId).in("page_no", order);
+  const text = new Map(((rows ?? []) as { page_no: number; text: string }[]).map((r) => [r.page_no, r.text]));
+  return order.filter((n) => text.has(n)).map((n) => ({ pageNo: n, text: text.get(n)! }));
+}
 
 function first<T>(v: T | T[] | null | undefined): T | null {
   return Array.isArray(v) ? (v[0] ?? null) : (v ?? null);
@@ -74,7 +89,12 @@ async function Question({ params }: { params: Promise<{ questionId: string }> })
     by_teacher: a.by_teacher ?? false,
   }));
   const canAdd = ["rep", "faculty", "admin"].includes(me?.role ?? "") && !me?.banned_at;
-  const ai = await loadAiPrefs();
+  const [ai, notes] = await Promise.all([
+    loadAiPrefs(),
+    subject && userId ? loadPlanNotes(supabase, userId, subject.id) : Promise.resolve<PlanNotesState | null>(null),
+  ]);
+  const notePages = notes ? await answerPagesFor(supabase, notes, q.id) : [];
+  const readyNote = notes?.choice?.status === "done" ? notes.choice : null;
   const guide = guideFor(q.text, q.marks);
 
   return (
@@ -88,6 +108,19 @@ async function Question({ params }: { params: Promise<{ questionId: string }> })
         <h1 className="text-xl font-semibold">{q.text}</h1>
       </div>
       <AnswerGuide question={q.text} marks={q.marks} />
+      {subject && notes && (
+        <FromYourNotes
+          subjectId={subject.id}
+          question={q.text}
+          note={notes.choice}
+          pages={notePages}
+          topicPages={q.topic_id ? (notes.pages.get(q.topic_id) ?? []) : []}
+        >
+          {ai.ai_features && readyNote && (
+            <AskAi label="Write the answer from my notes" feature={{ kind: "notes-answer", body: { question_id: q.id, note_id: readyNote.noteId } }} />
+          )}
+        </FromYourNotes>
+      )}
       {ai.ai_features && q.topic_id && topic && <ExplainQuestion questionId={q.id} />}
       {ai.ai_features && !q.topic_id && (
         <AskAi
