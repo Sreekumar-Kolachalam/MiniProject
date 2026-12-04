@@ -53,6 +53,6 @@ describe("FromYourNotes", () => {
 
   it("asks the student to pick a notes PDF when there is none", () => {
     render(<FromYourNotes subjectId="s" question={question} note={null} topicPages={[]} pages={[]} />);
-    expect(screen.getByRole("link", { name: "pick a notes PDF for your plan" }).getAttribute("href")).toBe("/study/s");
+    expect(screen.getByRole("link", { name: "Pick a notes PDF" }).getAttribute("href")).toBe("/study/s");
   });
 });

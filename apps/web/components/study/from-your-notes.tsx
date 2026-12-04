@@ -2,6 +2,7 @@ import { BookOpenText } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { buttonVariants } from "@/components/ui/button";
 import { answerPassage, keyWords, markKeyWords, pagesLabel, type PlanNote } from "@/lib/plan-notes";
 
 import { OpenPages } from "./open-pages";
@@ -55,9 +56,10 @@ export function FromYourNotes({
 }) {
   if (!note) {
     return (
-      <p className="text-sm text-muted-foreground">
-        Tip: <Link href={`/study/${subjectId}`} className="underline">pick a notes PDF for your plan</Link> and the answer from your notes shows here.
-      </p>
+      <Shell title="From your notes">
+        <p className="text-sm">Pick a notes PDF for this subject&apos;s plan and the answer from your notes shows here.</p>
+        <Link href={`/study/${subjectId}`} className={buttonVariants({ className: "w-fit" })}>Pick a notes PDF</Link>
+      </Shell>
     );
   }
   const title = `From your notes · ${note.title}`;
