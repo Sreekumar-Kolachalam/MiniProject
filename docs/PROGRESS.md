@@ -1029,4 +1029,5 @@ Done (4 Dec):
 - SQL: notes_sharing.sql +6 pack checks; all 13 suites pass on a fresh database. Web 325 (+12),
   lint, typecheck, build. Checked in the browser with local BCS501 data (6 papers, 3 notes).
 - #20 and #21 not built (user: "build 19 for now").
-- Live: needs migration 23 (pending the user's OK). Until then the pack shows the papers but no notes.
+- Live: migration 23 applied on 2026-12-04 (user approved): `list_subject_notes` exists; students
+  can run it, anon cannot. The pack now shows notes and papers on live.
