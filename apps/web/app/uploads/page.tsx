@@ -44,14 +44,16 @@ async function Feed({ searchParams }: { searchParams: Promise<Record<string, str
   if (!claims?.claims?.sub) redirect("/login?next=/uploads");
 
   // RLS: shared items in the student's university, and their own. Only finished ones are listed.
+  // Every link names its column (e.g. profiles!uploader_id): plan_note_fixes also links notes to
+  // profiles and topics, and an ambiguous link makes the whole query fail.
   const [papers, notes] = await Promise.all([
     kind === "notes" ? Promise.resolve({ data: [] }) : supabase
       .from("papers")
-      .select("id, created_at, year, exam_type, by_teacher, subject:subjects(code), uploader:profiles(name), questions(count)")
+      .select("id, created_at, year, exam_type, by_teacher, subject:subjects!subject_id(code), uploader:profiles!uploader_id(name), questions(count)")
       .eq("status", "done").order("created_at", { ascending: false }).limit(60),
     kind === "papers" ? Promise.resolve({ data: [] }) : supabase
       .from("notes")
-      .select("id, created_at, title, file_path, subject_id, by_teacher, subject:subjects(code), uploader:profiles(name), topic:syllabus_topics(name), unit:syllabus_units(unit_no)")
+      .select("id, created_at, title, file_path, subject_id, by_teacher, subject:subjects!subject_id(code), uploader:profiles!uploader_id(name), topic:syllabus_topics!topic_id(name), unit:syllabus_units!unit_id(unit_no)")
       .eq("status", "done").order("created_at", { ascending: false }).limit(60),
   ]);
   const paperList: PaperUpload[] = ((papers.data ?? []) as PaperRow[]).map((p) => ({

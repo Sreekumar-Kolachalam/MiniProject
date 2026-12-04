@@ -1,7 +1,9 @@
 /**
  * Search with an empty box but a subject chosen: list what the subject has (questions, notes,
  * syllabus topics), narrowed by module and type. Read as the student, so row-level security
- * keeps it to what they may see. Same result shape as the word search.
+ * keeps it to what they may see. Same result shape as the word search. Every link names its
+ * column (e.g. syllabus_topics!topic_id): plan_note_fixes also links notes to topics, and an
+ * ambiguous link makes the whole query fail.
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -69,7 +71,7 @@ export async function browseSubject(supabase: SupabaseClient, f: BrowseFilters):
       ? (() => {
           let q = supabase
             .from("questions")
-            .select("id, text, module_no, topic:syllabus_topics(name), paper:papers!inner(year, exam_type, subject_id, status, subject:subjects(code))")
+            .select("id, text, module_no, topic:syllabus_topics!topic_id(name), paper:papers!paper_id!inner(year, exam_type, subject_id, status, subject:subjects!subject_id(code))")
             .eq("paper.subject_id", f.subject)
             .eq("paper.status", "done");
           if (f.unit) q = q.eq("module_no", f.unit);
@@ -80,7 +82,7 @@ export async function browseSubject(supabase: SupabaseClient, f: BrowseFilters):
       ? (() => {
           let q = supabase
             .from("notes")
-            .select(`id, title, subject_id, upvotes, unit:syllabus_units${f.unit ? "!inner" : ""}(unit_no), topic:syllabus_topics(name), subject:subjects(code)`)
+            .select(`id, title, subject_id, upvotes, unit:syllabus_units!unit_id${f.unit ? "!inner" : ""}(unit_no), topic:syllabus_topics!topic_id(name), subject:subjects!subject_id(code)`)
             .eq("subject_id", f.subject)
             .eq("status", "done");
           if (f.unit) q = q.eq("unit.unit_no", f.unit);
@@ -91,7 +93,7 @@ export async function browseSubject(supabase: SupabaseClient, f: BrowseFilters):
       ? (() => {
           let q = supabase
             .from("syllabus_topics")
-            .select("id, name, unit:syllabus_units!inner(unit_no, subject_id, subject:subjects(code))")
+            .select("id, name, unit:syllabus_units!unit_id!inner(unit_no, subject_id, subject:subjects!subject_id(code))")
             .eq("unit.subject_id", f.subject);
           if (f.unit) q = q.eq("unit.unit_no", f.unit);
           return q.limit(LIMIT);

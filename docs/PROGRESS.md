@@ -1115,3 +1115,10 @@ Done (4 Dec):
   photos), then refreshes the subject's analysis. A paper already read or in review is left alone;
   a crash marks it `failed` with the reason. Uploading the same file again reads a stuck one.
 - Tests: AI 446 (+3). Not checked on live yet.
+
+### Fix: Uploads showed no notes (4 Dec)
+- `plan_note_fixes` (#22) has user, note and topic in its primary key, so the API sees a second
+  route from notes to profiles and to topics; `notes?select=…,uploader:profiles(name)` failed with
+  PGRST201 and the Uploads page got no notes. Every link now names its column
+  (`profiles!uploader_id`, `syllabus_topics!topic_id`, …) in Uploads and the browse search.
+  Checked against the local API: old query PGRST201, new ones resolve. Web 336, lint, build.
